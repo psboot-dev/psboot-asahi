@@ -1,0 +1,24 @@
+{
+    "os_list": [
+        {
+            "name": "psboot",
+            "default_os_name": "psboot",
+            "boot_object": "m1n1.bin",
+            "next_object": "m1n1/boot.bin",
+            "package": "@PACKAGE@",
+            "icon": "psboot.icns",
+            "supported_fw": ["13.5", "14.8.3"],
+            "partitions": [
+                {
+                    "name": "EFI",
+                    "type": "EFI",
+                    "size": "500MB",
+                    "format": "fat",
+                    "copy_firmware": true,
+                    "copy_installer_data": true,
+                    "source": "esp"
+                }
+            ]
+        }
+    ]
+}
