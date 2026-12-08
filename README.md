@@ -12,21 +12,23 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP besid
 - `m1n1/boot.bin`: m1n1 (stage 2), the Macs' device trees from the Asahi kernel of psboot's kernel version, and
   psboot's U-Boot (`uefi/build.sh apple`: mainline's Apple board, plus the ESP m1n1 names and psboot's EFI variable
   store);
-- `EFI/BOOT/BOOTAA64.EFI`: psboot itself, which U-Boot loads from that ESP. Updating psboot is replacing this file;
+- `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot itself, which U-Boot loads from that ESP, built here on the
+  Asahi kernel of psboot's kernel version: psboot's kernel config with `kernel.config`'s options (16K pages, which
+  Asahi's PCIe driver needs, and the M2 and later MacBooks' keyboard). Updating psboot is replacing these files;
   `boot.bin` changes only with m1n1, the device trees or U-Boot.
 
 EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machines psboot starts under U-Boot.
 
-Not tried on a Mac yet. The first test is a Mac Studio (M2 Max) with a USB keyboard: the MacBooks' own keyboards
-need a driver not in mainline Linux yet, and whether the NVMe drive comes back after a kexec is still unknown.
+Not tried on a Mac yet. Whether the NVMe drive and the MacBooks' keyboard coprocessor come back after a kexec is
+still unknown.
 
 ## Build
 
-`./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`),
-with m1n1, the device trees and psboot's U-Boot at `m1n1.rev`, `linux.rev` and `psboot.rev`, and psboot.efi from
-psboot's nightly release (`PSBOOT=<psboot-aarch64.zip>` for another). It needs `aarch64-linux-gnu-gcc`, Rust with
-`aarch64-unknown-none-softfloat`, bison, flex and zip. The `pages` workflow builds it every night and publishes it on
-GitHub Pages.
+`./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`):
+m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (the Asahi release of psboot's kernel version), and
+U-Boot and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), Rust
+with `aarch64-unknown-none-softfloat` for m1n1, and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
+between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages.
 
 ## License
 

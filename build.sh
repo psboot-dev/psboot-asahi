@@ -1,21 +1,44 @@
 #!/bin/sh
 # Usage: ./build.sh <site>   the asahi-installer repository psboot installs from: installer_data.json,
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install
-# PSBOOT=<psboot-aarch64.zip> in place of the nightly release's
+# KEPT=<dir>                 the Asahi kernel, hostap and U-Boot builds kept there, each while its sources are the same
+# PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1/os"
 site=$(realpath "$1")
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
-nightly=https://github.com/psboot-dev/psboot/releases/download/nightly
+KEPT=$(realpath -m "${KEPT:-$w/kept}")
+mkdir -p "$KEPT"
+p=$w/psboot
+# kept <dir> <files>...: whether <dir> was built from these files' contents; else it is removed for a new build.
+kept() {
+    d=$1
+    shift
+    key=$(cat "$@" | sha256sum | cut -c1-16)
+    [ "$(cat "$d.key" 2>/dev/null)" != "$key" ] || return 0
+    rm -rf "$d" "$d.key"
+    return 1
+}
+done_() { echo "$key" > "$1.key"; }
+
+# psboot at psboot.rev: its U-Boot for m1n1, and psboot itself.
+git init -q "$p"
+git -C "$p" fetch -q --depth 1 https://github.com/psboot-dev/psboot "$(cat "$here/psboot.rev")"
+git -C "$p" checkout -q FETCH_HEAD
+v=$(cat "$p/kernel/version")
+case "$(cat "$here/linux.rev")" in
+asahi-"$v"-*) ;;
+*) echo "linux.rev $(cat "$here/linux.rev") is not of psboot's kernel $v" >&2 && exit 1 ;;
+esac
 
 # m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads.
 git clone -q --depth 1 --branch "$(cat "$here/m1n1.rev")" --recurse-submodules --shallow-submodules \
     https://github.com/AsahiLinux/m1n1 "$w/m1n1"
 make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
 
-# The Macs' device trees (t*), from the Asahi kernel release of psboot's kernel version: m1n1 picks the machine's.
+# The Asahi kernel release of psboot's kernel version: the Macs' device trees (t*), m1n1 picks the machine's.
 git clone -q --depth 1 --branch "$(cat "$here/linux.rev")" --filter=blob:none --sparse \
     https://github.com/AsahiLinux/linux "$w/linux"
 git -C "$w/linux" sparse-checkout set arch/arm64/boot/dts/apple include/dt-bindings include/uapi/linux scripts/dtc
@@ -26,6 +49,7 @@ git -C "$w/linux" sparse-checkout set arch/arm64/boot/dts/apple include/dt-bindi
     flex -o dtc-lexer.lex.c dtc-lexer.l
     cc -O2 -DNO_YAML -I. -Ilibfdt -o "$w/dtc" dtc.c flattree.c fstree.c data.c livetree.c treesource.c srcpos.c \
         checks.c util.c dtc-lexer.lex.c dtc-parser.tab.c
+    rm dtc-parser.tab.* dtc-lexer.lex.c
 )
 mkdir "$w/dtb"
 for s in "$w/linux/arch/arm64/boot/dts/apple"/t*.dts; do
@@ -34,24 +58,49 @@ for s in "$w/linux/arch/arm64/boot/dts/apple"/t*.dts; do
         "$w/dtc" -q -I dts -O dtb -o "$w/dtb/$(basename "$s" .dts).dtb" -
 done
 
-# U-Boot for m1n1 (psboot's uefi/build.sh apple), at psboot.rev.
-git init -q "$w/psboot"
-git -C "$w/psboot" fetch -q --depth 1 https://github.com/psboot-dev/psboot "$(cat "$here/psboot.rev")"
-git -C "$w/psboot" checkout -q FETCH_HEAD
-sh "$w/psboot/uefi/build.sh" "$w/u-boot.bin" apple
-
-# m1n1 takes U-Boot gzipped: an image without its size.
+# U-Boot for m1n1 (psboot's uefi/build.sh apple), gzipped: m1n1 takes an image without its size so.
+u=$KEPT/u-boot
+kept "$u" "$p"/uefi/build.sh "$p"/uefi/u-boot.* "$p"/uefi/psboot_apple_defconfig || true
+KEPT=$u sh "$p/uefi/build.sh" "$w/u-boot.bin" apple
+done_ "$u"
 gzip -9n "$w/u-boot.bin"
 mkdir -p "$w/esp/m1n1"
 cat "$w/m1n1/build/m1n1.bin" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
 
-# psboot itself: the release's ESP files.
-if [ -n "${PSBOOT:-}" ]; then
-    cp "$PSBOOT" "$w/psboot.zip"
-else
-    curl -sSfL -o "$w/psboot.zip" "$nightly/psboot-aarch64.zip"
+# psboot on the Asahi kernel: psboot's config, with kernel.config's options (the M2 and later MacBooks' keyboard).
+if [ -z "${PSBOOT:-}" ]; then
+    k=$KEPT/kernel
+    kept "$k" "$here/linux.rev" "$here/kernel.config" "$p/kernel/version" "$p/kernel/aarch64.config" \
+        "$p/build/kernel.sh" || {
+        git -C "$w/linux" sparse-checkout disable
+        echo "$v" > "$w/linux/.psboot-version"
+        cat "$here/kernel.config" >> "$p/kernel/aarch64.config"
+        KERNEL_SRC=$w/linux bash "$p/build/kernel.sh" "$k"
+        git -C "$p" checkout -q kernel/aarch64.config
+        done_ "$k"
+    }
+    h=$KEPT/hostap
+    kept "$h" "$p/build/hostap.sh" || {
+        bash "$p/build/hostap.sh" "$h"
+        done_ "$h"
+    }
+    (
+        cd "$p"
+        sh build/rust.sh aarch64
+        rustup target add aarch64-unknown-uefi aarch64-pc-windows-msvc
+        cargo build -q --locked --release --manifest-path stub/Cargo.toml --target aarch64-unknown-uefi
+        cargo build -q --locked --release --manifest-path winpe/Cargo.toml --target aarch64-pc-windows-msvc
+        r=target/aarch64-unknown-linux-musl/release g=plugins/target/aarch64-unknown-linux-gnu/release
+        PSBOOT_FILES=$g/libpsboot_files.so PSBOOT_BOOTC=$g/libpsboot_bootc.so PSBOOT_HTTPS=$g/libpsboot_https.so \
+            PSBOOT_WINDOWS=$g/libpsboot_windows.so PSBOOT_LIVE=$r/psboot-live PSBOOTCTL=$r/psbootctl \
+            PSBOOT_WINPE=winpe/target/aarch64-pc-windows-msvc/release/psboot-winpe.exe \
+            WPA_SUPPLICANT=$h/wpa_supplicant STUB=stub/target/aarch64-unknown-uefi/release/psboot-stub.efi \
+            WITH=bt,keymap,net,pad,wifi cargo run -q --locked -p psboot-build -- "$r/psboot" "$k" "$w/out"
+        WITH=bt,keymap,net,pad,wifi sh build/esp.sh "$w/out" aarch64
+    )
+    PSBOOT=$w/out/psboot-aarch64.zip
 fi
-unzip -q "$w/psboot.zip" -d "$w/esp"
+unzip -q "$PSBOOT" -d "$w/esp"
 # For machines without UEFI: here U-Boot is in boot.bin.
 rm -f "$w/esp/psboot/uboot-shim"
 
@@ -62,4 +111,4 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg" && find esp psboot.icns -type f | LC_ALL=C sort | zip -q -X "$site/os/$name" -@)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 cp "$here/install.sh" "$site/install"
-echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), $(cat "$here/linux.rev") device trees, psboot $(cat "$here/psboot.rev" | cut -c1-7) U-Boot"
+echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
