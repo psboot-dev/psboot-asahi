@@ -28,7 +28,7 @@ still unknown.
 `./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`):
 m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (the Asahi release of psboot's kernel version), and
 U-Boot and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), Rust
-with `aarch64-unknown-none-softfloat` for m1n1, and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
+with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages.
 
 ## License

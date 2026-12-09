@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential bison flex bc libelf-dev libssl-dev libgnutls28-dev uuid-dev \
-            libnl-3-dev libnl-genl-3-dev libzstd-dev zlib1g-dev pkg-config busybox-static kmod cpio zstd zip unzip \
+            libnl-3-dev libnl-genl-3-dev libzstd-dev zlib1g-dev pkg-config busybox-static kmod cpio zstd zip unzip imagemagick \
             >/dev/null
           curl -sSfL "https://raw.githubusercontent.com/psboot-dev/psboot/$(cat psboot.rev)/.github/rust.sh" | sh
           PATH="$HOME/.cargo/bin:$PATH" rustup target add aarch64-unknown-none-softfloat
