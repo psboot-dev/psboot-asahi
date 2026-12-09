@@ -16,7 +16,8 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP besid
   Asahi kernel of psboot's kernel version: psboot's kernel config with `kernel.config`'s options (16K pages, which
   Asahi's PCIe driver needs; dual-role USB, which Apple's USB-C controller driver needs; the M2 and later MacBooks'
   keyboard; and Asahi's other power-manager driver) and `patches/` (the SMC and the keyboard's coprocessor quiesced
-  before a kexec, as the boot loader leaves them, so that the next kernel wakes them). Updating psboot is replacing
+  before a kexec, as the boot loader leaves them, so that the next kernel wakes them; the display's locked DART left
+  with the boot loader's tables). Updating psboot is replacing
   these files; `boot.bin` changes only with m1n1, the device trees or U-Boot.
 
 EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machines psboot starts under U-Boot.

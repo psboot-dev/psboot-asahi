@@ -1,0 +1,18 @@
+diff --git a/drivers/iommu/apple-dart.c b/drivers/iommu/apple-dart.c
+index 399f8f804..fcffaf86b 100644
+--- a/drivers/iommu/apple-dart.c
++++ b/drivers/iommu/apple-dart.c
+@@ -1004,6 +1004,13 @@ static struct iommu_device *apple_dart_probe_device(struct device *dev)
+ 	if (!cfg)
+ 		return ERR_PTR(-ENODEV);
+ 
++	/*
++	 * psboot: a locked DART (the display's) keeps the boot loader's tables, which the kernel psboot starts takes
++	 * over; translating through this kernel's tables, the display would read freed memory after the kexec.
++	 */
++	if (cfg->locked)
++		return ERR_PTR(-ENODEV);
++
+ 	for_each_stream_map(i, cfg, stream_map)
+ 		device_link_add(dev, stream_map->dart->dev,
+ 			DL_FLAG_PM_RUNTIME | DL_FLAG_AUTOREMOVE_SUPPLIER |
