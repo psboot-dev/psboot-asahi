@@ -1,0 +1,72 @@
+diff --git a/drivers/mfd/macsmc.c b/drivers/mfd/macsmc.c
+index 31540f67d..87e68f4e4 100644
+--- a/drivers/mfd/macsmc.c
++++ b/drivers/mfd/macsmc.c
+@@ -18,6 +18,7 @@
+ #include <linux/of_platform.h>
+ #include <linux/overflow.h>
+ #include <linux/platform_device.h>
++#include <linux/kexec.h>
+ #include <linux/soc/apple/rtkit.h>
+ #include <linux/unaligned.h>
+ 
+@@ -485,6 +486,17 @@ static int apple_smc_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
++/*
++ * A kernel started by kexec wakes the SMC as the boot loader left it, quiesced; running, it never answers.
++ */
++static void apple_smc_shutdown(struct platform_device *pdev)
++{
++	struct apple_smc *smc = platform_get_drvdata(pdev);
++
++	if (smc && kexec_is_in_progress())
++		apple_smc_rtkit_shutdown(smc);
++}
++
+ static const struct of_device_id apple_smc_of_match[] = {
+ 	{ .compatible = "apple,t8103-smc" },
+ 	{ .compatible = "apple,smc" },
+@@ -498,6 +510,7 @@ static struct platform_driver apple_smc_driver = {
+ 		.of_match_table = apple_smc_of_match,
+ 	},
+ 	.probe = apple_smc_probe,
++	.shutdown = apple_smc_shutdown,
+ };
+ module_platform_driver(apple_smc_driver);
+ 
+diff --git a/drivers/soc/apple/rtkit-helper.c b/drivers/soc/apple/rtkit-helper.c
+index 080d083ed..7f1f6ed9d 100644
+--- a/drivers/soc/apple/rtkit-helper.c
++++ b/drivers/soc/apple/rtkit-helper.c
+@@ -11,6 +11,7 @@
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
++#include <linux/kexec.h>
+ #include <linux/soc/apple/rtkit.h>
+ 
+ #define APPLE_ASC_CPU_CONTROL		0x44
+@@ -130,6 +131,13 @@ static void apple_rtkit_helper_remove(struct platform_device *pdev)
+ 	writel_relaxed(0, helper->asc_base + APPLE_ASC_CPU_CONTROL);
+ }
+ 
++/* As on removal, for a kernel started by kexec to boot the coprocessor again. */
++static void apple_rtkit_helper_shutdown(struct platform_device *pdev)
++{
++	if (kexec_is_in_progress())
++		apple_rtkit_helper_remove(pdev);
++}
++
+ static const struct of_device_id apple_rtkit_helper_of_match[] = {
+ 	{ .compatible = "apple,rtk-helper-asc4" },
+ 	{},
+@@ -143,6 +151,7 @@ static struct platform_driver apple_rtkit_helper_driver = {
+ 	},
+ 	.probe = apple_rtkit_helper_probe,
+ 	.remove = apple_rtkit_helper_remove,
++	.shutdown = apple_rtkit_helper_shutdown,
+ };
+ module_platform_driver(apple_rtkit_helper_driver);
+ 
