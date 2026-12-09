@@ -1,0 +1,33 @@
+--- a/drivers/soc/apple/rtkit-helper.c
++++ b/drivers/soc/apple/rtkit-helper.c
+@@ -11,9 +11,12 @@
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
++#include <linux/sizes.h>
+ #include <linux/kexec.h>
+ #include <linux/soc/apple/rtkit.h>
+ 
++#include "rtkit-internal.h"
++
+ #define APPLE_ASC_CPU_CONTROL		0x44
+ #define APPLE_ASC_CPU_CONTROL_RUN	BIT(4)
+ 
+@@ -36,6 +39,17 @@
+ 		.name = "rtkit_map",
+ 	};
+ 
++	/*
++	 * psboot: the MTP's OSLog buffer outlives a kexec, as it outlives U-Boot's handoff; like U-Boot's helper, take
++	 * it from the top of the SRAM, which the next kernel maps again, not from DRAM behind this kernel's DART.
++	 */
++	if (!bfr->iova && helper->sram && bfr == &helper->rtk->oslog_buffer &&
++	    resource_size(helper->sram) >= bfr->size) {
++		bfr->iova = ALIGN_DOWN(helper->sram->end + 1 - bfr->size, SZ_16K);
++		res.start = bfr->iova;
++		res.end = bfr->iova + bfr->size - 1;
++	}
++
+ 	if (!bfr->iova) {
+ 		bfr->buffer = dma_alloc_coherent(helper->dev, bfr->size,
+ 						    &bfr->iova, GFP_KERNEL);
