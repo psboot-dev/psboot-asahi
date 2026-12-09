@@ -73,8 +73,7 @@ im=$(command -v magick || command -v convert)
 } > "$w/logo"
 cat "$w/m1n1/build/m1n1.bin" "$w/logo" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
 
-# psboot on the Asahi kernel with patches/: psboot's config, with kernel.config's options (the M2 and later MacBooks'
-# keyboard).
+# psboot on the Asahi kernel with patches/: psboot's config, with kernel.config's options.
 if [ -z "${PSBOOT:-}" ]; then
     k=$KEPT/kernel
     kept "$k" "$here/linux.rev" "$here/kernel.config" "$here"/patches/*.patch "$p/kernel/version" \
