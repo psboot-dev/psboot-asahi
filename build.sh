@@ -65,7 +65,13 @@ KEPT=$u sh "$p/uefi/build.sh" "$w/u-boot.bin" apple
 done_ "$u"
 gzip -9n "$w/u-boot.bin"
 mkdir -p "$w/esp/m1n1"
-cat "$w/m1n1/build/m1n1.bin" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
+# psboot's logo in place of Asahi's, as m1n1's LOGO= makes it: a payload of the 256 and 128 pixel ones on black.
+im=$(command -v magick || command -v convert)
+{
+    printf m1n1_logo_256128
+    for s in 256 128; do "$im" "$here/artwork/m1n1-$s.png" -background black -flatten -depth 8 rgba:-; done
+} > "$w/logo"
+cat "$w/m1n1/build/m1n1.bin" "$w/logo" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
 
 # psboot on the Asahi kernel: psboot's config, with kernel.config's options (the M2 and later MacBooks' keyboard).
 if [ -z "${PSBOOT:-}" ]; then
