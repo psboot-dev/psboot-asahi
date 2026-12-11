@@ -2,7 +2,7 @@
 # Usage: ./build.sh <site>   the asahi-installer repository psboot installs from: installer_data.json,
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
 #                            latest.zip, that ESP's files alone to update an installed one
-# KEPT=<dir>                 the Asahi kernel, hostap and U-Boot builds kept there, each while its sources are the same
+# KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,7 +24,7 @@ kept() {
 }
 done_() { echo "$key" > "$1.key"; }
 
-# psboot at psboot.rev: its U-Boot for m1n1, and psboot itself.
+# psboot at psboot.rev.
 git init -q "$p"
 git -C "$p" fetch -q --depth 1 https://github.com/psboot-dev/psboot "$(cat "$here/psboot.rev")"
 git -C "$p" checkout -q FETCH_HEAD
@@ -59,12 +59,21 @@ for s in "$w/linux/arch/arm64/boot/dts/apple"/t*.dts; do
         "$w/dtc" -q -I dts -O dtb -o "$w/dtb/$(basename "$s" .dts).dtb" -
 done
 
-# U-Boot for m1n1 (psboot's uefi/build.sh apple), gzipped: m1n1 takes an image without its size so.
+# U-Boot for m1n1: Asahi's, which has the Macs' keyboards (MTP too) and finds the ESP m1n1 names (fw_dev_part),
+# with u-boot.config's lines; gzipped: m1n1 takes an image without its size so.
 u=$KEPT/u-boot
-kept "$u" "$p"/uefi/build.sh "$p"/uefi/u-boot.* "$p"/uefi/psboot_apple_defconfig || true
-KEPT=$u sh "$p/uefi/build.sh" "$w/u-boot.bin" apple
-done_ "$u"
-gzip -9n "$w/u-boot.bin"
+kept "$u" "$here/u-boot.rev" "$here/u-boot.config" || {
+    git init -q "$w/u-boot"
+    git -C "$w/u-boot" fetch -q --depth 1 https://github.com/AsahiLinux/u-boot "$(cat "$here/u-boot.rev")"
+    git -C "$w/u-boot" checkout -q FETCH_HEAD
+    cat "$w/u-boot/configs/apple_m1_defconfig" "$here/u-boot.config" > "$w/u-boot/configs/psboot_defconfig"
+    make -s -C "$w/u-boot" psboot_defconfig
+    make -s -C "$w/u-boot" -j"$(nproc)" u-boot-nodtb.bin
+    mkdir -p "$u"
+    cp "$w/u-boot/u-boot-nodtb.bin" "$u/"
+    done_ "$u"
+}
+gzip -9n < "$u/u-boot-nodtb.bin" > "$w/u-boot.bin.gz"
 mkdir -p "$w/esp/m1n1"
 # psboot's logo in place of Asahi's, as m1n1's LOGO= makes it: a payload of the 256 and 128 pixel ones on black.
 im=$(command -v magick || command -v convert)
@@ -122,4 +131,4 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 cp "$here/install.sh" "$site/install"
-echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
+echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), U-Boot $(cut -c1-7 "$here/u-boot.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"

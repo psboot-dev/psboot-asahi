@@ -10,8 +10,8 @@ curl -sSfL https://asahi.psboot.dev/install | sh
 It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP beside it, which holds:
 
 - `m1n1/boot.bin`: m1n1 (stage 2), the Macs' device trees from the Asahi kernel of psboot's kernel version, and
-  psboot's U-Boot (`uefi/build.sh apple`: mainline's Apple board, plus the ESP m1n1 names and psboot's EFI variable
-  store);
+  Asahi's U-Boot at `u-boot.rev` (the Macs' keyboards, the internal one through MTP too, and the ESP m1n1 names) with
+  `u-boot.config`'s lines: no prompt for a held key, psboot.efi from that ESP, EFI variables Linux can set;
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot itself, which U-Boot loads from that ESP, built here on the
   Asahi kernel of psboot's kernel version: psboot's kernel config with `kernel.config`'s options (16K pages, which
   Asahi's PCIe driver needs; dual-role USB, which Apple's USB-C controller driver needs; the M2 and later MacBooks'
@@ -31,7 +31,7 @@ EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machi
 
 `./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`) and
 `latest.zip` (that ESP's files alone): m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (the Asahi
-release of psboot's kernel version), and U-Boot and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), Rust
+release of psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), Rust
 with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages.
 
