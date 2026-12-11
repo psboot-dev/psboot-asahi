@@ -4,7 +4,7 @@
 [Asahi Linux](https://asahilinux.org)'s installer:
 
 ```sh
-curl -sSfL https://psboot-dev.github.io/psboot-asahi/install | sh
+curl -sSfL https://asahi.psboot.dev/install | sh
 ```
 
 It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP beside it, which holds:
