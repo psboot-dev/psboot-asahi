@@ -1,0 +1,25 @@
+diff --git a/drivers/nvme/host/apple.c b/drivers/nvme/host/apple.c
+index a0f82bc11..935126a67 100644
+--- a/drivers/nvme/host/apple.c
++++ b/drivers/nvme/host/apple.c
+@@ -30,6 +30,7 @@
+ #include <linux/soc/apple/rtkit.h>
+ #include <linux/soc/apple/sart.h>
+ #include <linux/reset.h>
++#include <linux/kexec.h>
+ #include <linux/time64.h>
+ 
+ #include "nvme.h"
+@@ -1759,6 +1760,12 @@ static void apple_nvme_shutdown(struct platform_device *pdev)
+ 
+ 		writel(0, anv->mmio_coproc + APPLE_ANS_COPROC_CPU_CONTROL);
+ 	}
++
++	/* psboot: reset the ANS as U-Boot does at its handoff, for the kernel started by kexec. */
++	if (kexec_is_in_progress()) {
++		reset_control_assert(anv->reset);
++		reset_control_deassert(anv->reset);
++	}
+ }
+ 
+ static int apple_nvme_resume(struct device *dev)
