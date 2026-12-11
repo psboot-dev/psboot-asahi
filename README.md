@@ -21,8 +21,9 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP besid
   U-Boot's handoff; the display's locked DART left with the boot loader's tables). Updating psboot is replacing these files; `boot.bin` changes only with m1n1, the device
   trees or U-Boot.
 
-To update an installed psboot, unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP, for example from
-Fedora Asahi Remix: `curl -sSfLO https://asahi.psboot.dev/latest.zip && sudo unzip -o latest.zip -d /boot/efi`.
+To update an installed psboot, unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
+partition the installer made for psboot, not another OS's), for example from Linux with it mounted at `/mnt`:
+`curl -sSfLO https://asahi.psboot.dev/latest.zip && sudo unzip -o latest.zip -d /mnt`.
 
 EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machines psboot starts under U-Boot.
 
