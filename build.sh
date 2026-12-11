@@ -63,9 +63,7 @@ done
 # with u-boot.config's lines; gzipped: m1n1 takes an image without its size so.
 u=$KEPT/u-boot
 kept "$u" "$here/u-boot.rev" "$here/u-boot.config" || {
-    git init -q "$w/u-boot"
-    git -C "$w/u-boot" fetch -q --depth 1 https://github.com/AsahiLinux/u-boot "$(cat "$here/u-boot.rev")"
-    git -C "$w/u-boot" checkout -q FETCH_HEAD
+    git clone -q --depth 1 --branch "$(cat "$here/u-boot.rev")" https://github.com/AsahiLinux/u-boot "$w/u-boot"
     cat "$w/u-boot/configs/apple_m1_defconfig" "$here/u-boot.config" > "$w/u-boot/configs/psboot_defconfig"
     make -s -C "$w/u-boot" psboot_defconfig
     make -s -C "$w/u-boot" -j"$(nproc)" u-boot-nodtb.bin
@@ -131,4 +129,4 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 cp "$here/install.sh" "$site/install"
-echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), U-Boot $(cut -c1-7 "$here/u-boot.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
+echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), U-Boot $(cat "$here/u-boot.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
