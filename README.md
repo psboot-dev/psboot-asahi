@@ -21,13 +21,16 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP besid
   U-Boot's handoff; the display's locked DART left with the boot loader's tables). Updating psboot is replacing these files; `boot.bin` changes only with m1n1, the device
   trees or U-Boot.
 
+To update an installed psboot, unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP, for example from
+Fedora Asahi Remix: `curl -sSfLO https://asahi.psboot.dev/latest.zip && sudo unzip -o latest.zip -d /boot/efi`.
+
 EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machines psboot starts under U-Boot.
 
 ## Build
 
-`./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`):
-m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (the Asahi release of psboot's kernel version), and
-U-Boot and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), Rust
+`./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`) and
+`latest.zip` (that ESP's files alone): m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (the Asahi
+release of psboot's kernel version), and U-Boot and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), Rust
 with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages.
 
