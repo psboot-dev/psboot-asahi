@@ -1,6 +1,7 @@
 #!/bin/sh
 # Usage: ./build.sh <site>   the asahi-installer repository psboot installs from: installer_data.json,
-#                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install
+#                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
+#                            latest.zip, that ESP's files alone to update an installed one
 # KEPT=<dir>                 the Asahi kernel, hostap and U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
 set -eu
@@ -117,6 +118,8 @@ cp "$here/artwork/psboot.icns" "$w/pkg/"
 mv "$w/esp" "$w/pkg/esp"
 # Directories too, before what they hold: the installer makes only those it finds in the zip.
 (cd "$w/pkg" && find esp psboot.icns | LC_ALL=C sort | zip -q -X "$site/os/$name" -@)
+# The same files to unzip over an installed ESP.
+(cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 cp "$here/install.sh" "$site/install"
 echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
