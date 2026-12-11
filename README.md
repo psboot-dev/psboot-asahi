@@ -16,7 +16,7 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP besid
   variables Linux can set;
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot itself, which U-Boot loads from that ESP, built here on the
   Asahi kernel of psboot's kernel version: psboot's kernel config with `kernel.config`'s options (16K pages, which
-  Asahi's PCIe driver needs; dual-role USB, which Apple's USB-C controller driver needs; the Thunderbolt driver, whose switch
+  Asahi's PCIe driver needs; dual-role USB, which Apple's USB-C controller driver needs; the Thunderbolt driver and its reset, whose switch
   the USB-C ports' chip waits for; the M2 and later MacBooks' keyboard and the trackpad; and Asahi's other
   power-manager driver) and `patches/` (the SMC and the keyboard's coprocessor, MTP,
   quiesced before a kexec, as the boot loader leaves them, so that the next kernel wakes them; the MTP's OSLog buffer
