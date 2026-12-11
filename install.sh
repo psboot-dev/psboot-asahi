@@ -1,6 +1,6 @@
 #!/bin/sh
 # psboot on an Apple Silicon Mac: Asahi Linux's installer with psboot's installer_data.json.
-# Usage (macOS): curl -sSfL https://psboot-dev.github.io/psboot-asahi/install | sh
+# Usage (macOS): curl -sSfL https://asahi.psboot.dev/install | sh
 # Based on asahi-installer's scripts/bootstrap-prod.sh (MIT).
 
 # The whole script is read before it runs.
@@ -13,7 +13,7 @@ if true; then
     export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
     export VERSION_FLAG=https://cdn.asahilinux.org/installer/latest
     export INSTALLER_BASE=https://cdn.asahilinux.org/installer
-    export REPO_BASE=https://psboot-dev.github.io/psboot-asahi
+    export REPO_BASE=https://asahi.psboot.dev
     export INSTALLER_DATA=$REPO_BASE/installer_data.json
 
     TMP=/tmp/psboot-asahi-install
