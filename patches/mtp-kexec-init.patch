@@ -1,0 +1,142 @@
+diff --git a/drivers/hid/dockchannel-hid/dockchannel-hid.c b/drivers/hid/dockchannel-hid/dockchannel-hid.c
+index 315f26a96..7bdc02e44 100644
+--- a/drivers/hid/dockchannel-hid/dockchannel-hid.c
++++ b/drivers/hid/dockchannel-hid/dockchannel-hid.c
+@@ -12,6 +12,9 @@
+ #include <linux/firmware.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/hid.h>
++#include <linux/io.h>
++#include <linux/kexec.h>
++#include <linux/syscore_ops.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
+ #include <linux/soc/apple/dockchannel.h>
+@@ -191,6 +194,13 @@ struct dockchannel_hid {
+ 
+ 	u8 pkt_buf[MAX_PKT_SIZE];
+ 
++	/* Comm INIT and READY packets as received, for a kernel started by kexec */
++	void __iomem *rmt_data;
++	u8 *seen;
++	u32 seen_len;
++	u32 seen_size;
++	struct syscore syscore;
++
+ 	/* Workqueue to asynchronously create HID devices */
+ 	struct workqueue_struct *new_iface_wq;
+ };
+@@ -1012,6 +1022,27 @@ static void dchid_handle_ack(struct dchid_iface *iface, struct dchid_hdr *hdr, v
+ 	complete(&iface->out_complete);
+ }
+ 
++static void dchid_keep(struct dockchannel_hid *dchid, struct dchid_hdr *hdr)
++{
++	size_t len = sizeof(*hdr) + hdr->length + 4;
++	u8 event = dchid->pkt_buf[sizeof(struct dchid_subhdr)];
++
++	if (!dchid->seen || hdr->iface != IFACE_COMM || hdr->channel != DCHID_CHANNEL_REPORT ||
++	    hdr->length <= sizeof(struct dchid_subhdr) ||
++	    FIELD_GET(FLAGS_GROUP, dchid->pkt_buf[0]) != HID_INPUT_REPORT ||
++	    (event != EVENT_INIT && event != EVENT_READY))
++		return;
++
++	if (dchid->seen_len + len > dchid->seen_size) {
++		dev_warn(dchid->dev, "No room to keep a comm packet for kexec\n");
++		return;
++	}
++
++	memcpy(dchid->seen + dchid->seen_len, hdr, sizeof(*hdr));
++	memcpy(dchid->seen + dchid->seen_len + sizeof(*hdr), dchid->pkt_buf, len - sizeof(*hdr));
++	dchid->seen_len += len;
++}
++
+ static void dchid_handle_packet(void *cookie, size_t avail)
+ {
+ 	struct dockchannel_hid *dchid = cookie;
+@@ -1044,6 +1075,7 @@ static void dchid_handle_packet(void *cookie, size_t avail)
+ 		goto done;
+ 	}
+ 
++	dchid_keep(dchid, &hdr);
+ 
+ 	if (hdr.iface >= MAX_INTERFACES) {
+ 		dev_err(dchid->dev, "Bad iface %d\n", hdr.iface);
+@@ -1083,6 +1115,32 @@ static void dchid_handle_packet(void *cookie, size_t avail)
+ 	dockchannel_await(dchid->dc, dchid_handle_packet, dchid, sizeof(struct dchid_hdr));
+ }
+ 
++/*
++ * MTP announces its interfaces once. Like U-Boot, hand the announcements to a
++ * kernel started by kexec by putting them back into the FIFO from MTP's side,
++ * once MTP has been quiesced.
++ */
++static void dchid_syscore_shutdown(void *data)
++{
++	struct dockchannel_hid *dchid = data;
++	u32 i;
++
++	if (!kexec_is_in_progress())
++		return;
++
++	for (i = 0; i < dchid->seen_len; i++)
++		writel(dchid->seen[i], dchid->rmt_data + 0x4);
++}
++
++static const struct syscore_ops dchid_syscore_ops = {
++	.shutdown = dchid_syscore_shutdown,
++};
++
++static void dchid_unregister_syscore(void *data)
++{
++	unregister_syscore(data);
++}
++
+ static int dockchannel_hid_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -1178,6 +1236,20 @@ static int dockchannel_hid_probe(struct platform_device *pdev)
+ 		return -EIO;
+ 	}
+ 
++	dchid->rmt_data = devm_platform_ioremap_resource_byname(pdev, "rmt-data");
++	if (!IS_ERR(dchid->rmt_data) &&
++	    !of_property_read_u32(dev->of_node, "apple,fifo-size", &dchid->seen_size))
++		dchid->seen = devm_kzalloc(dev, dchid->seen_size, GFP_KERNEL);
++	if (dchid->seen) {
++		dchid->syscore.ops = &dchid_syscore_ops;
++		dchid->syscore.data = dchid;
++		register_syscore(&dchid->syscore);
++		ret = devm_add_action_or_reset(dev, dchid_unregister_syscore, &dchid->syscore);
++		if (ret)
++			return ret;
++	}
++
++	platform_set_drvdata(pdev, dchid);
+ 	dev_info(dchid->dev, "Initialized, awaiting packets\n");
+ 	dockchannel_await(dchid->dc, dchid_handle_packet, dchid, sizeof(struct dchid_hdr));
+ 
+@@ -1189,6 +1261,15 @@ static void dockchannel_hid_remove(struct platform_device *pdev)
+ 	BUG_ON(1);
+ }
+ 
++/* Keep what was seen so far for a kernel started by kexec. */
++static void dockchannel_hid_shutdown(struct platform_device *pdev)
++{
++	struct dockchannel_hid *dchid = platform_get_drvdata(pdev);
++
++	if (dchid && kexec_is_in_progress())
++		dockchannel_await(dchid->dc, NULL, NULL, 0);
++}
++
+ static const struct of_device_id dockchannel_hid_of_match[] = {
+ 	{ .compatible = "apple,dockchannel-hid" },
+ 	{},
+@@ -1203,6 +1284,7 @@ static struct platform_driver dockchannel_hid_driver = {
+ 	},
+ 	.probe = dockchannel_hid_probe,
+ 	.remove = dockchannel_hid_remove,
++	.shutdown = dockchannel_hid_shutdown,
+ };
+ module_platform_driver(dockchannel_hid_driver);
+ 
