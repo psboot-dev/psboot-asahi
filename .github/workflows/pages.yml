@@ -18,15 +18,27 @@ jobs:
   build:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 60
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: psboot
+        run: echo "rev=$(cat psboot.rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/psboot
+          ref: ${{ steps.psboot.outputs.rev }}
+          path: psboot
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential bison flex bc libelf-dev libssl-dev libgnutls28-dev uuid-dev \
             libnl-3-dev libnl-genl-3-dev libzstd-dev zlib1g-dev pkg-config busybox-static kmod cpio zstd zip unzip imagemagick ccache \
             >/dev/null
-          curl -sSfL "https://raw.githubusercontent.com/psboot-dev/psboot/$(cat psboot.rev)/.github/rust.sh" | sh
+          sh psboot/.github/rust.sh
           PATH="$HOME/.cargo/bin:$PATH" rustup target add aarch64-unknown-none-softfloat
       # The kernel, hostap and U-Boot builds, from the last run: build.sh builds again each whose sources changed.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -41,7 +53,10 @@ jobs:
           path: ccache
           key: ccache-${{ github.run_id }}
           restore-keys: ccache-
-      - run: |
+      - env:
+          PSBOOT_SRC: psboot
+          REPO_BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
           export PATH=/usr/lib/ccache:$PATH CCACHE_DIR=$PWD/ccache CCACHE_BASEDIR=/tmp CCACHE_NOHASHDIR=1 CCACHE_MAXSIZE=2G
           ccache -z
           KEPT=kept ./build.sh site
