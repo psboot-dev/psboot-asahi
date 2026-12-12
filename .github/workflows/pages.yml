@@ -38,7 +38,7 @@ jobs:
           sudo apt-get install -y -qq build-essential bison flex bc libelf-dev libssl-dev libgnutls28-dev uuid-dev \
             libnl-3-dev libnl-genl-3-dev libzstd-dev zlib1g-dev pkg-config busybox-static kmod cpio zstd zip unzip imagemagick ccache \
             >/dev/null
-          sh psboot/.github/rust.sh
+          (cd psboot && sh .github/rust.sh)
           PATH="$HOME/.cargo/bin:$PATH" rustup target add aarch64-unknown-none-softfloat
       # The kernel, hostap and U-Boot builds, from the last run: build.sh builds again each whose sources changed.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
