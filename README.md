@@ -9,7 +9,7 @@ curl -sSfL https://asahi.psboot.dev/install | sh
 
 It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP beside it, which holds:
 
-- `m1n1/boot.bin`: Asahi's m1n1 at `m1n1.rev` (stage 2, with `patches/m1n1/`), psboot's logo, the Macs' device trees
+- `m1n1/boot.bin`: Asahi's m1n1 at `m1n1.rev` (stage 2, as released), psboot's logo, the Macs' device trees
   from the Asahi kernel at `linux.rev`, and Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines.
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot at `psboot.rev`, built here on the Asahi kernel at
   `linux.rev` with psboot's kernel config, `kernel.config`'s options and the kernel patches in `patches/series`;
