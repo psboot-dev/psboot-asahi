@@ -64,23 +64,23 @@ jobs:
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'pull_request' && steps.kept.outputs.cache-matched-key != steps.key.outputs.key
+        if: github.ref == 'refs/heads/main' && steps.kept.outputs.cache-matched-key != steps.key.outputs.key
         with:
           path: kept
           key: ${{ steps.key.outputs.key }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'pull_request' && steps.kept.outputs.cache-matched-key != steps.key.outputs.key
+        if: github.ref == 'refs/heads/main' && steps.kept.outputs.cache-matched-key != steps.key.outputs.key
         with:
           path: ccache
           key: ccache-${{ github.run_id }}
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         with:
           path: site/
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04-arm
     permissions:
       pages: write
