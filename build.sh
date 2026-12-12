@@ -90,13 +90,13 @@ im=$(command -v magick || command -v convert)
 } > "$w/logo"
 cat "$w/m1n1/build/m1n1.bin" "$w/logo" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
 
-# psboot on the Asahi kernel with patches/: psboot's config, with kernel.config's options.
+# psboot on the Asahi kernel with patches/series: psboot's config, with kernel.config's options.
 if [ -z "${PSBOOT:-}" ]; then
     k=$KEPT/kernel
-    kept "$k" "$here/linux.rev" "$here/kernel.config" "$here"/patches/*.patch "$p/kernel/version" \
-        "$p/kernel/aarch64.config" "$p/build/kernel.sh" || {
+    kept "$k" "$here/linux.rev" "$here/kernel.config" "$here"/patches/series "$here"/patches/*.patch \
+        "$p/kernel/version" "$p/kernel/aarch64.config" "$p/build/kernel.sh" || {
         git -C "$w/linux" sparse-checkout disable
-        for f in "$here"/patches/*.patch; do git -C "$w/linux" apply "$f"; done
+        while read -r f; do git -C "$w/linux" apply "$here/patches/$f"; done < "$here/patches/series"
         echo "$v" > "$w/linux/.psboot-version"
         cat "$here/kernel.config" >> "$p/kernel/aarch64.config"
         KERNEL_SRC=$w/linux bash "$p/build/kernel.sh" "$k"

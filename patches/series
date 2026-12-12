@@ -1,0 +1,5 @@
+kexec-quiesce.patch
+locked-dart.patch
+mtp-kexec-init.patch
+mtp-oslog-sram.patch
+nvme-kexec-reset.patch
