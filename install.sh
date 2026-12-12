@@ -16,9 +16,7 @@ if true; then
     export REPO_BASE=https://asahi.psboot.dev
     export INSTALLER_DATA=$REPO_BASE/installer_data.json
 
-    TMP=/tmp/psboot-asahi-install
-    [ ! -e "$TMP" ] || mv "$TMP" "$TMP-$(date +%Y%m%d-%H%M%S)"
-    mkdir -p "$TMP"
+    TMP=$(mktemp -d -t psboot-asahi-install)
     cd "$TMP"
     PKG="installer-$(curl -sSfL "$VERSION_FLAG").tar.gz"
     echo "Downloading $PKG and psboot's installer data..."
