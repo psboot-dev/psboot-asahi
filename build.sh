@@ -1,7 +1,9 @@
 #!/bin/sh
 # Usage: ./build.sh <site>   the asahi-installer repository psboot installs from: installer_data.json,
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
-#                            latest.zip, that ESP's files alone to update an installed one; SHA256SUMS of both zips
+#                            latest.zip, that ESP's files alone to update an installed one; update-m1n1/m1n1.bin
+#                            (m1n1 with the logo) and update-m1n1/u-boot-nodtb.bin, update-m1n1's M1N1= and U_BOOT=;
+#                            SHA256SUMS of all four
 # KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
 # PSBOOT_SRC=<dir>           a checkout of psboot at psboot.rev, in place of fetching it
@@ -97,7 +99,10 @@ im=$(command -v magick || command -v convert)
     printf m1n1_logo_256128
     for s in 256 128; do "$im" "$here/artwork/m1n1-$s.png" -background black -flatten -depth 8 rgba:-; done
 } > "$w/logo"
-cat "$w/m1n1/build/m1n1.bin" "$w/logo" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
+mkdir -p "$site/update-m1n1"
+cat "$w/m1n1/build/m1n1.bin" "$w/logo" > "$site/update-m1n1/m1n1.bin"
+cp "$u/u-boot-nodtb.bin" "$site/update-m1n1/"
+cat "$site/update-m1n1/m1n1.bin" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
 
 # psboot on the Asahi kernel with patches/series: psboot's config, with kernel.config's options.
 if [ -z "${PSBOOT:-}" ]; then
@@ -146,7 +151,7 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg" && find esp psboot.icns | LC_ALL=C sort | zip -q -X "$site/os/$name" -@)
 # The same files to unzip over an installed ESP.
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
-(cd "$site" && sha256sum "os/$name" latest.zip > SHA256SUMS)
+(cd "$site" && sha256sum "os/$name" latest.zip update-m1n1/* > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/install.sh" > "$site/install"
 echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"

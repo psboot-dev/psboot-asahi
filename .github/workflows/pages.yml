@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
       pages: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: psboot
@@ -36,7 +37,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential bison flex bc libelf-dev libssl-dev libgnutls28-dev uuid-dev \
-            libnl-3-dev libnl-genl-3-dev libzstd-dev zlib1g-dev pkg-config busybox-static kmod cpio zstd zip unzip imagemagick ccache \
+            libnl-3-dev libnl-genl-3-dev libzstd-dev zlib1g-dev pkg-config busybox-static kmod cpio zstd zip unzip imagemagick ccache podman \
             >/dev/null
           (cd psboot && sh .github/rust.sh)
           PATH="$HOME/.cargo/bin:$PATH" rustup target add aarch64-unknown-none-softfloat
@@ -61,6 +62,23 @@ jobs:
           ccache -z
           KEPT=kept ./build.sh site
           ccache -s
+      # update-m1n1/ for images, which pins a commit of this repository: asahiboot:<sha12>, latest on main.
+      - name: Push
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR: ${{ github.event.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/asahiboot"
+          tags="${GITHUB_SHA::12}"
+          [ "$GITHUB_REF_NAME" != main ] || tags+=" latest"
+          [ "$GITHUB_EVENT_NAME" != pull_request ] || tags="pr-$PR"
+          echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cd site/update-m1n1
+          for t in $tags; do
+            sudo podman artifact add "$image:$t" m1n1.bin u-boot-nodtb.bin
+            sudo podman artifact push "$image:$t"
+          done
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
