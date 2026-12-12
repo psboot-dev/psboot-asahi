@@ -1,0 +1,31 @@
+diff --git a/src/kboot.c b/src/kboot.c
+index e0af6d8..1c0a706 100644
+--- a/src/kboot.c
++++ b/src/kboot.c
+@@ -314,6 +314,26 @@ static int dt_set_chosen(void)
+     if (fdt_setprop(dt, node, "asahi,m1n1-stage2-version", m1n1_version, strlen(m1n1_version) + 1))
+         bail("FDT: couldn't set asahi,m1n1-stage2-version\n");
+ 
++    // The APFS volume group iBoot started this from (an Asahi stub's), as aurora-silicon/m1n1 forwards it.
++    int anode = adt_path_offset(adt, "/chosen");
++    u32 ulen = 0;
++    const u8 *uuid = anode < 0 ? NULL : adt_getprop(adt, anode, "apfs-preboot-uuid", &ulen);
++    char text[37] = {0};
++    if (uuid && ulen == 16) {
++        for (int i = 0, at = 0; i < 16; i++) {
++            if (i == 4 || i == 6 || i == 8 || i == 10)
++                text[at++] = '-';
++            snprintf(text + at, 3, "%02X", uuid[i]);
++            at += 2;
++        }
++    } else if (uuid && ulen) {
++        memcpy(text, uuid, min(ulen, sizeof(text) - 1));
++    }
++    if (text[0] && fdt_setprop_string(dt, node, "apfs-preboot-uuid", text) < 0)
++        printf("FDT: couldn't set apfs-preboot-uuid\n");
++    else if (text[0])
++        printf("FDT: apfs-preboot-uuid = '%s'\n", text);
++
+     if (dt_set_rng_seed_sep(node)) {
+         if (dt_set_rng_seed_adt(node))
+             bail("FDT: couldn't set random seed");

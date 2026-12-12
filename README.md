@@ -9,7 +9,8 @@ curl -sSfL https://asahi.psboot.dev/install | sh
 
 It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP beside it, which holds:
 
-- `m1n1/boot.bin`: m1n1 (stage 2), the Macs' device trees from the Asahi kernel of psboot's kernel version, and
+- `m1n1/boot.bin`: m1n1 (stage 2, with `patches/m1n1/`: `/chosen/apfs-preboot-uuid`, the volume group of the stub it
+  started from, as aurora-silicon's m1n1 passes it), the Macs' device trees from the Asahi kernel of psboot's kernel version, and
   Asahi's U-Boot at `u-boot.rev` (the Macs' keyboards, the internal one through MTP too, and the ESP m1n1 names) with
   `u-boot.config`'s lines: no prompt for a held key, psboot.efi from that ESP with the Mac's firmware that the
   installer copied from macOS (`vendorfw/firmware.cpio`) as its initrd, for psboot's kernel at `/vendorfw`, EFI
