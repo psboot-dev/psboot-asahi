@@ -4,6 +4,8 @@
 #                            latest.zip, that ESP's files alone to update an installed one; SHA256SUMS of both zips
 # KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
+# PSBOOT_SRC=<dir>           a checkout of psboot at psboot.rev, in place of fetching it
+# REPO_BASE=<url>            where <site> is published (default https://asahi.psboot.dev)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1/os"
@@ -12,7 +14,8 @@ w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 KEPT=$(realpath -m "${KEPT:-$w/kept}")
 mkdir -p "$KEPT"
-p=$w/psboot
+owner=${GITHUB_REPOSITORY_OWNER:-psboot-dev}
+REPO_BASE=${REPO_BASE:-https://asahi.psboot.dev}
 # kept <dir> <files>...: whether <dir> was built from these files' contents; else it is removed for a new build.
 kept() {
     d=$1
@@ -35,9 +38,16 @@ clone() {
 }
 
 # psboot at psboot.rev.
-git init -q "$p"
-git -C "$p" fetch -q --depth 1 https://github.com/psboot-dev/psboot "$(cat "$here/psboot.rev")"
-git -C "$p" checkout -q FETCH_HEAD
+rev=$(cat "$here/psboot.rev")
+if [ -n "${PSBOOT_SRC:-}" ]; then
+    p=$(realpath "$PSBOOT_SRC")
+else
+    p=$w/psboot
+    git init -q "$p"
+    git -C "$p" fetch -q --depth 1 "https://github.com/$owner/psboot" "$rev"
+    git -C "$p" checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$p" rev-parse HEAD)" = "$rev" ] || { echo "$p is not at psboot.rev $rev" >&2 && exit 1; }
 v=$(cat "$p/kernel/version")
 case "$(tag linux)" in
 asahi-"$v"-*) ;;
@@ -139,5 +149,5 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
 (cd "$site" && sha256sum "os/$name" latest.zip > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
-cp "$here/install.sh" "$site/install"
+sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/install.sh" > "$site/install"
 echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
