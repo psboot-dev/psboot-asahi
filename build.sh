@@ -23,26 +23,34 @@ kept() {
     return 1
 }
 done_() { echo "$key" > "$1.key"; }
+# tag <name>: the tag in <name>.rev ("<tag> <commit>").
+tag() { cut -d' ' -f1 "$here/$1.rev"; }
+# clone <name> <repository> <dir> [git clone options]...: <name>.rev's tag, checked against the commit next to it.
+clone() {
+    read -r t c < "$here/$1.rev"
+    url=$2 d=$3
+    shift 3
+    git clone -q --depth 1 --branch "$t" "$@" "$url" "$d"
+    [ "$(git -C "$d" rev-parse HEAD)" = "$c" ] || { echo "$url $t is not $c" >&2 && exit 1; }
+}
 
 # psboot at psboot.rev.
 git init -q "$p"
 git -C "$p" fetch -q --depth 1 https://github.com/psboot-dev/psboot "$(cat "$here/psboot.rev")"
 git -C "$p" checkout -q FETCH_HEAD
 v=$(cat "$p/kernel/version")
-case "$(cat "$here/linux.rev")" in
+case "$(tag linux)" in
 asahi-"$v"-*) ;;
-*) echo "linux.rev $(cat "$here/linux.rev") is not of psboot's kernel $v" >&2 && exit 1 ;;
+*) echo "linux.rev $(tag linux) is not of psboot's kernel $v" >&2 && exit 1 ;;
 esac
 
 # m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads, with patches/m1n1/.
-git clone -q --depth 1 --branch "$(cat "$here/m1n1.rev")" --recurse-submodules --shallow-submodules \
-    https://github.com/AsahiLinux/m1n1 "$w/m1n1"
+clone m1n1 https://github.com/AsahiLinux/m1n1 "$w/m1n1" --recurse-submodules --shallow-submodules
 for f in "$here"/patches/m1n1/*.patch; do git -C "$w/m1n1" apply "$f"; done
 make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
 
 # The Asahi kernel release of psboot's kernel version: the Macs' device trees (t*), m1n1 picks the machine's.
-git clone -q --depth 1 --branch "$(cat "$here/linux.rev")" --filter=blob:none --sparse \
-    https://github.com/AsahiLinux/linux "$w/linux"
+clone linux https://github.com/AsahiLinux/linux "$w/linux" --filter=blob:none --sparse
 git -C "$w/linux" sparse-checkout set arch/arm64/boot/dts/apple include/dt-bindings include/uapi/linux scripts/dtc
 # Its own dtc: the trees have floating-point values (Asahi's dtc patch).
 (
@@ -64,7 +72,7 @@ done
 # with u-boot.config's lines; gzipped: m1n1 takes an image without its size so.
 u=$KEPT/u-boot
 kept "$u" "$here/u-boot.rev" "$here/u-boot.config" || {
-    git clone -q --depth 1 --branch "$(cat "$here/u-boot.rev")" https://github.com/AsahiLinux/u-boot "$w/u-boot"
+    clone u-boot https://github.com/AsahiLinux/u-boot "$w/u-boot"
     cat "$w/u-boot/configs/apple_m1_defconfig" "$here/u-boot.config" > "$w/u-boot/configs/psboot_defconfig"
     make -s -C "$w/u-boot" psboot_defconfig
     make -s -C "$w/u-boot" -j"$(nproc)" u-boot-nodtb.bin
@@ -132,4 +140,4 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$site" && sha256sum "os/$name" latest.zip > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 cp "$here/install.sh" "$site/install"
-echo "$site/os/$name: m1n1 $(cat "$here/m1n1.rev"), U-Boot $(cat "$here/u-boot.rev"), $(cat "$here/linux.rev") (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
+echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
