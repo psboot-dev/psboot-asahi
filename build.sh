@@ -34,9 +34,10 @@ asahi-"$v"-*) ;;
 *) echo "linux.rev $(cat "$here/linux.rev") is not of psboot's kernel $v" >&2 && exit 1 ;;
 esac
 
-# m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads.
+# m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads, with patches/m1n1/.
 git clone -q --depth 1 --branch "$(cat "$here/m1n1.rev")" --recurse-submodules --shallow-submodules \
     https://github.com/AsahiLinux/m1n1 "$w/m1n1"
+for f in "$here"/patches/m1n1/*.patch; do git -C "$w/m1n1" apply "$f"; done
 make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
 
 # The Asahi kernel release of psboot's kernel version: the Macs' device trees (t*), m1n1 picks the machine's.
