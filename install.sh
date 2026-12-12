@@ -18,7 +18,14 @@ if true; then
 
     TMP=$(mktemp -d -t psboot-asahi-install)
     cd "$TMP"
-    PKG="installer-$(curl -sSfL "$VERSION_FLAG").tar.gz"
+    VERSION=$(curl -sSfL "$VERSION_FLAG")
+    case "$VERSION" in
+    "" | *[!A-Za-z0-9._-]*)
+        echo "Unexpected installer version from $VERSION_FLAG: $VERSION"
+        exit 1
+        ;;
+    esac
+    PKG="installer-$VERSION.tar.gz"
     echo "Downloading $PKG and psboot's installer data..."
     curl -sSfL -o "$PKG" "$INSTALLER_BASE/$PKG"
     curl -sSfL -O "$INSTALLER_DATA"
