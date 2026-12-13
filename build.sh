@@ -31,12 +31,15 @@ done_() { echo "$key" > "$1.key"; }
 # tag <name>: the tag in <name>.rev ("<tag> <commit>").
 tag() { cut -d' ' -f1 "$here/$1.rev"; }
 # clone <name> <repository> <dir> [git clone options]...: <name>.rev's tag, checked against the commit next to it.
+# The commit is cloned and the tag fetched beside it (m1n1's version is git describe's): --branch with an annotated
+# tag warns that it is not a commit.
 clone() {
     read -r t c < "$here/$1.rev"
     url=$2 d=$3
     shift 3
-    git clone -q --depth 1 --branch "$t" "$@" "$url" "$d"
-    [ "$(git -C "$d" rev-parse HEAD)" = "$c" ] || { echo "$url $t is not $c" >&2 && exit 1; }
+    git -c advice.detachedHead=false clone -q --depth 1 --revision "$c" "$@" "$url" "$d"
+    git -C "$d" fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"
+    [ "$(git -C "$d" rev-parse "refs/tags/$t^{commit}")" = "$c" ] || { echo "$url $t is not $c" >&2 && exit 1; }
 }
 
 # psboot at psboot.rev.
