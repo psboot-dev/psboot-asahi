@@ -112,21 +112,7 @@ if [ -z "${PSBOOT:-}" ]; then
         bash "$p/build/hostap.sh" "$h"
         done_ "$h"
     }
-    (
-        cd "$p"
-        sh build/rust.sh aarch64
-        rustup target add aarch64-unknown-uefi aarch64-pc-windows-msvc
-        cargo build -q --locked --release --manifest-path stub/Cargo.toml --target aarch64-unknown-uefi
-        cargo build -q --locked --release --manifest-path winpe/Cargo.toml --target aarch64-pc-windows-msvc
-        r=target/aarch64-unknown-linux-musl/release g=plugins/target/aarch64-unknown-linux-gnu/release
-        PSBOOT_FILES=$g/libpsboot_files.so PSBOOT_BOOTC=$g/libpsboot_bootc.so PSBOOT_HTTPS=$g/libpsboot_https.so \
-            PSBOOT_WINDOWS=$g/libpsboot_windows.so PSBOOT_MACOS=$g/libpsboot_macos.so \
-            PSBOOT_LIVE=$r/psboot-live PSBOOTCTL=$r/psbootctl \
-            PSBOOT_WINPE=winpe/target/aarch64-pc-windows-msvc/release/psboot-winpe.exe \
-            WPA_SUPPLICANT=$h/wpa_supplicant STUB=stub/target/aarch64-unknown-uefi/release/psboot-stub.efi \
-            WITH=bt,keymap,net,pad,wifi cargo run -q --locked -p psboot-build -- "$r/psboot" "$k" "$w/out"
-        WITH=bt,keymap,net,pad,wifi sh build/esp.sh "$w/out" aarch64
-    )
+    HOSTAP=$h sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
     PSBOOT=$w/out/psboot-aarch64.zip
 fi
 unzip -q "$PSBOOT" -d "$w/esp"
