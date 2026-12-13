@@ -62,14 +62,14 @@ jobs:
           ccache -z
           KEPT=kept ./build.sh site
           ccache -s
-      # update-m1n1/ for images, which pins a commit of this repository: asahiboot:<sha12>, latest on main.
+      # update-m1n1/ for images, which pins a commit of this repository: psboot-asahi:<sha12>, latest on main.
       - name: Push
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           PR: ${{ github.event.number }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/asahiboot"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi"
           tags="${GITHUB_SHA::12}"
           [ "$GITHUB_REF_NAME" != main ] || tags+=" latest"
           [ "$GITHUB_EVENT_NAME" != pull_request ] || tags="pr-$PR"
