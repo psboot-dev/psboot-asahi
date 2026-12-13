@@ -153,7 +153,7 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
 (cd "$site" && sha256sum "os/$name" latest.zip update-m1n1/* > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
-cp "$here/web/index.html" "$site/"
+cp "$here/web/index.html" "$here/web/psboot-log.woff2" "$site/"
 cp "$here/artwork/m1n1-256.png" "$site/logo.png"
 sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/install.sh" > "$site/install"
 echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
