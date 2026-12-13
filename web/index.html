@@ -117,8 +117,8 @@
   <h2>What you need</h2>
   <ul class="need">
     <li><strong>An M1 or M2 Mac</strong>the Macs Asahi Linux's installer supports, with macOS 13.5 or later.</li>
-    <li><strong>About 3 GB free</strong>for psboot's ESP (500 MB) and the small macOS volume each boot option needs.
-      The installer can shrink macOS.</li>
+    <li><strong>About 3.5 GB free</strong>for psboot's ESP (1 GB) and the small macOS volume each boot option needs,
+      and 16 GB or more left free for Linux. The installer can shrink macOS.</li>
     <li><strong>An administrator password</strong>and some time: the last step runs in macOS Recovery.</li>
   </ul>
   <p class="note">psboot is new on the Mac and tested on a MacBook Pro 14" (M2 Pro). Keep a backup of anything that
@@ -142,14 +142,18 @@
     </li>
     <li>
       <h3>Install a Linux system</h3>
-      <p>psboot boots what is on the disk. Install a system with its own installer, such as
-        <a href="https://asahilinux.org/fedora/">Fedora Asahi Remix</a>, and it appears in psboot's menu. Each keeps
-        its own ESP.</p>
-      <p>From an installed bootc system you can move to one of the
+      <p>In psboot's Advanced menu, <strong>Install Linux…</strong> puts one of the
         <a href="https://images.psboot.dev/?platform=asahi">images built for Apple Silicon</a> (Bluefin LTS, Fedora
-        Silverblue and Kinoite, AlmaLinux and more), with Asahi's kernel:</p>
+        Silverblue and Kinoite, AlmaLinux and more, with Asahi's kernel) in the free space the installer left: one
+        new partition before the recovery partition at the end of the disk, whose number goes up by one. Nothing is
+        moved or resized, and macOS and its data are not touched. <strong>Remove Linux…</strong> deletes such a
+        partition again.</p>
+      <p class="note">Install Linux… has not been run on a real Mac yet. Try it only on a Mac whose data is backed
+        up.</p>
+      <p>psboot also boots a system installed with its own installer, such as
+        <a href="https://asahilinux.org/fedora/">Fedora Asahi Remix</a>; from an installed bootc system you can move
+        to one of those images:</p>
       <pre><code><span class="p">$ </span>sudo bootc switch &lt;image&gt;</code></pre>
-      <p>An installer for those images that needs no other system first is not there yet.</p>
     </li>
   </ol>
 
@@ -171,7 +175,8 @@
 <span class="p">$ </span>sha256sum --ignore-missing -c SHA256SUMS &amp;&amp; sudo unzip -o latest.zip -d /mnt</code></pre>
 
   <h2>Remove</h2>
-  <p class="dim">In macOS, open Disk Utility, or run <code>diskutil list</code> in Terminal: delete the psboot ESP
+  <p class="dim">A system Install Linux… put on the disk goes with Remove Linux… in psboot's Advanced menu, first.
+    Then, in macOS, open Disk Utility, or run <code>diskutil list</code> in Terminal: delete the psboot ESP
     ("EFI - PSBOO…") and the small APFS volume next to it that the installer made for the psboot boot option.</p>
 
   <footer>
