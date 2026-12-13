@@ -12,7 +12,7 @@
                 {
                     "name": "EFI",
                     "type": "EFI",
-                    "size": "500MB",
+                    "size": "1GB",
                     "format": "fat",
                     "copy_firmware": true,
                     "copy_installer_data": true,
