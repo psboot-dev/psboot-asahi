@@ -75,15 +75,13 @@ for s in "$w/linux/arch/arm64/boot/dts/apple"/t*.dts; do
 done
 
 # U-Boot for m1n1: Asahi's, which has the Macs' keyboards (MTP too) and finds the ESP m1n1 names (fw_dev_part),
-# with u-boot.config's lines; gzipped: m1n1 takes an image without its size so.
+# apple_m1 with u-boot.config's lines, built by psboot's uefi/build.sh; gzipped: m1n1 takes an image without its size so.
 u=$KEPT/u-boot
-kept "$u" "$here/u-boot.rev" "$here/u-boot.config" || {
-    clone u-boot https://github.com/AsahiLinux/u-boot "$w/u-boot"
-    cat "$w/u-boot/configs/apple_m1_defconfig" "$here/u-boot.config" > "$w/u-boot/configs/psboot_defconfig"
-    make -s -C "$w/u-boot" psboot_defconfig
-    make -s -C "$w/u-boot" -j"$(nproc)" u-boot-nodtb.bin
+kept "$u" "$here/u-boot.rev" "$here/u-boot.config" "$p/uefi/build.sh" || {
     mkdir -p "$u"
-    cp "$w/u-boot/u-boot-nodtb.bin" "$u/"
+    KEPT='' UBOOT_REPO=https://github.com/AsahiLinux/u-boot UBOOT_REV=$(cut -d' ' -f2 "$here/u-boot.rev") UBOOT_PATCH='' \
+        UBOOT_DEFCONFIG=apple_m1 UBOOT_CONFIG=$here/u-boot.config UBOOT_TARGET=u-boot-nodtb.bin \
+        sh "$p/uefi/build.sh" "$u/u-boot-nodtb.bin" aarch64
     done_ "$u"
 }
 gzip -9n < "$u/u-boot-nodtb.bin" > "$w/u-boot.bin.gz"
