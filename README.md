@@ -7,13 +7,13 @@
 curl -sSfL https://asahi.psboot.dev/install | sh
 ```
 
-It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a FAT ESP beside it, which holds:
+It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a 1 GB FAT ESP beside it, which holds:
 
 - `m1n1/boot.bin`: Asahi's m1n1 at `m1n1.rev` (stage 2, as released), psboot's logo, the Macs' device trees
   from the Asahi kernel at `linux.rev`, and Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines.
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot at `psboot.rev`, built here on the Asahi kernel at
   `linux.rev` with psboot's kernel config, `kernel.config`'s options and the kernel patches in `patches/series`;
-  each says why it is needed.
+  each says why it is needed. Its initramfs has psboot's own installer, psboot-install, with `install.conf`.
 
 U-Boot loads psboot from that ESP without a prompt, with the Mac's firmware that the installer copied from macOS
 (`vendorfw/firmware.cpio`) as its initrd, and keeps EFI variables Linux can set. Updating psboot is replacing the
@@ -35,6 +35,32 @@ A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, with its own kern
 [update-m1n1/u-boot-nodtb.bin](https://asahi.psboot.dev/update-m1n1/u-boot-nodtb.bin) as `U_BOOT=`; both are in
 `SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main).
 Unzipping `latest.zip` puts psboot's own `boot.bin` back until `update-m1n1` runs again.
+
+## Installing Linux
+
+**This has not been run on a real Mac yet.** It writes the partition table of the disk macOS is on: until it has
+been tried on a Mac, try it only on one whose data is backed up.
+
+1. Leave free space for Linux. In the Asahi installer, `r` ("Resize an existing partition to make space for a new
+   OS") shrinks macOS; then `f` ("Install an OS into free space") installs psboot, which takes 3.5 GB of that space
+   (its ESP, and the 2.5 GB macOS volume every boot option has). The installer leaves the rest free: free at least
+   16 GiB more than psboot's 3.5 GB, and more for the system's updates and your data.
+2. In psboot's Advanced menu, "Install Linux…", with Wi-Fi or a cable, offers the images of the catalog's `asahi`
+   list ([images.psboot.dev](https://images.psboot.dev/?platform=asahi)) and a size: all of the free space, half
+   of it, or less. Before anything is written it says what changes: one new partition in the free space, between
+   psboot's ESP and the recovery partition at the end of the disk. The recovery partition's number, and that of any
+   other partition after the free space, goes up by one (5 becomes 6, for example); nothing is moved or resized,
+   and macOS and its data are not touched. The system is installed on ostree, its kernel in its own `/boot`, and
+   psboot's menu boots it.
+3. "Remove Linux…" in the same menu deletes a partition "Install Linux…" made (its GPT name starts with
+   `psboot:`), after asking twice; the recovery partition gets its number back and the space is free again.
+   Nothing else can be removed there.
+
+Only a Mac shows whether macOS, its recovery and Asahi's U-Boot are content with the renumbered recovery partition,
+whether psboot's kernel takes the new table while it runs, and whether the install itself works there.
+
+The other way: from a bootc system installed with its own installer, `sudo bootc switch <image>` moves
+it to one of those images.
 
 ## Build
 
