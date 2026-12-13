@@ -50,17 +50,12 @@ else
     git -C "$p" checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$p" rev-parse HEAD)" = "$rev" ] || { echo "$p is not at psboot.rev $rev" >&2 && exit 1; }
-v=$(cat "$p/kernel/version")
-case "$(tag linux)" in
-asahi-"$v"-*) ;;
-*) echo "linux.rev $(tag linux) is not of psboot's kernel $v" >&2 && exit 1 ;;
-esac
 
 # m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads.
 clone m1n1 https://github.com/AsahiLinux/m1n1 "$w/m1n1" --recurse-submodules --shallow-submodules
 make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
 
-# The Asahi kernel release of psboot's kernel version: the Macs' device trees (t*), m1n1 picks the machine's.
+# The Asahi kernel at linux.rev: the Macs' device trees (t*), m1n1 picks the machine's.
 clone linux https://github.com/AsahiLinux/linux "$w/linux" --filter=blob:none --sparse
 git -C "$w/linux" sparse-checkout set arch/arm64/boot/dts/apple include/dt-bindings include/uapi/linux scripts/dtc
 # Its own dtc: the trees have floating-point values (Asahi's dtc patch).
@@ -108,13 +103,10 @@ cat "$site/update-m1n1/m1n1.bin" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n
 if [ -z "${PSBOOT:-}" ]; then
     k=$KEPT/kernel
     kept "$k" "$here/linux.rev" "$here/kernel.config" "$here"/patches/series "$here"/patches/*.patch \
-        "$p/kernel/version" "$p/kernel/aarch64.config" "$p/build/kernel.sh" || {
+        "$p/kernel/aarch64.config" "$p/build/kernel.sh" || {
         git -C "$w/linux" sparse-checkout disable
         while read -r f; do git -C "$w/linux" apply "$here/patches/$f"; done < "$here/patches/series"
-        echo "$v" > "$w/linux/.psboot-version"
-        cat "$here/kernel.config" >> "$p/kernel/aarch64.config"
-        KERNEL_SRC=$w/linux bash "$p/build/kernel.sh" "$k"
-        git -C "$p" checkout -q kernel/aarch64.config
+        KERNEL_TREE=$w/linux KERNEL_CONFIG=$here/kernel.config bash "$p/build/kernel.sh" "$k"
         done_ "$k"
     }
     h=$KEPT/hostap

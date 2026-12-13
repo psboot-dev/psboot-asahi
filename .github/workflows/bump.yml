@@ -35,23 +35,13 @@ jobs:
           new="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot" refs/heads/main | cut -f1)"
           echo "psboot $old -> $new"
           echo "$new" > psboot.rev
-          v="$(gh api "repos/$GITHUB_REPOSITORY_OWNER/psboot/contents/kernel/version?ref=$new" -H "Accept: application/vnd.github.raw")"
-          linux="$(cut -d' ' -f1 linux.rev)"
-          # build.sh takes only an Asahi kernel of psboot's version.
-          case "$linux" in
-          asahi-"$v"-*) note= ;;
-          *) note="psboot's kernel is $v and linux.rev is $linux: pages fails until linux.rev is an asahi-$v-* tag." ;;
-          esac
-          echo "linux.rev $linux, psboot's kernel $v"
           echo "old=$old" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
-          echo "note=$note" >> "$GITHUB_OUTPUT"
       - name: The psboot-bump pull request
         if: github.event_name != 'pull_request'
         env:
           OLD: ${{ steps.rev.outputs.old }}
           NEW: ${{ steps.rev.outputs.new }}
-          NOTE: ${{ steps.rev.outputs.note }}
         run: |
           if git diff --quiet -- psboot.rev; then echo "psboot.rev is psboot's main"; exit 0; fi
           if git fetch -q origin psboot-bump 2>/dev/null && git diff --quiet FETCH_HEAD -- psboot.rev; then
@@ -62,8 +52,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qm "$title" -- psboot.rev
           git push -f origin HEAD:refs/heads/psboot-bump
-          body="psboot.rev to psboot's main: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot/compare/${OLD::12}...${NEW::12}
-          $NOTE"
+          body="psboot.rev to psboot's main: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot/compare/${OLD::12}...${NEW::12}"
           n="$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:psboot-bump&state=open" --jq '.[0].number // empty')"
           if [ -z "$n" ]; then
             gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$title" -f head=psboot-bump -f base=main -f body="$body" --jq .html_url
