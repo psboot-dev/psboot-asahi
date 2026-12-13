@@ -115,7 +115,17 @@ if [ -z "${PSBOOT:-}" ]; then
         bash "$p/build/hostap.sh" "$h"
         done_ "$h"
     }
-    HOSTAP=$h sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
+    # "Install Linux…" in free space and "Remove Linux…": psboot with its install feature, which build/rust.sh has no
+    # switch for (so cargo gets it here), and in the initramfs psboot-install with install.conf, and https, by which
+    # the menu has the catalog.
+    mkdir "$w/bin"
+    printf '#!/bin/sh\ncase " $* " in *" -p psboot "*) set -- "$@" --features psboot/install ;; esac\nexec "%s" "$@"\n' \
+        "$(command -v cargo)" > "$w/bin/cargo"
+    chmod +x "$w/bin/cargo"
+    (cd "$p" && PATH="$w/bin:$PATH" sh build/install.sh aarch64)
+    PATH="$w/bin:$PATH" WITH=bt,keymap,net,pad,wifi,https,install HOSTAP=$h \
+        PSBOOT_INSTALLER="${CARGO_TARGET_DIR:-$p/target}/aarch64-unknown-linux-musl/release/psboot-install" \
+        PSBOOT_INSTALLER_CONF=$here/install.conf sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
     PSBOOT=$w/out/psboot-aarch64.zip
 fi
 unzip -q "$PSBOOT" -d "$w/esp"
