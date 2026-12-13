@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: ./build.sh <site>   the asahi-installer repository psboot installs from: installer_data.json,
+# Usage: ./build.sh <site>   the asahi-installer repository psboot installs from (and web/index.html, its page): installer_data.json,
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
 #                            latest.zip, that ESP's files alone to update an installed one; update-m1n1/m1n1.bin
 #                            (m1n1 with the logo) and update-m1n1/u-boot-nodtb.bin, update-m1n1's M1N1= and U_BOOT=;
@@ -153,5 +153,7 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
 (cd "$site" && sha256sum "os/$name" latest.zip update-m1n1/* > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
+cp "$here/web/index.html" "$here/web/psboot-log.woff2" "$site/"
+cp "$here/artwork/m1n1-256.png" "$site/logo.png"
 sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/install.sh" > "$site/install"
 echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"

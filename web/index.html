@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>psboot for Apple Silicon Macs</title>
+<meta name="description" content="Install psboot next to macOS on an M1 or M2 Mac: a boot menu for the Linux systems on the disk, and macOS.">
+<link rel="icon" href="logo.png">
+<link rel="preload" href="psboot-log.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: "psboot log"; src: url("psboot-log.woff2") format("woff2"); font-display: block; }
+  :root {
+    --top: #3a3f47; --bottom: #16181c; --raised: #262a31; --line: #3a3f47;
+    --text: #eceef1; --dim: #9aa0a6; --amber: #fbbf24; --amber-deep: #d97706; --red: #f28b82;
+    --pixel: "psboot log", ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bottom); }
+  body { margin: 0; color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: linear-gradient(var(--top), var(--bottom) 640px) no-repeat, var(--bottom); }
+  main { max-width: 1000px; margin: 0 auto; padding: 28px 20px 72px; }
+  a { color: var(--amber); text-underline-offset: 3px; }
+  a:hover { color: #fcd34d; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
+  .top { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; font-size: 15px; }
+  .top a { color: var(--dim); text-decoration: none; }
+  .top a:hover { color: var(--text); }
+  .top .home { color: var(--text); font: 18px/18px var(--pixel); margin-right: auto; }
+  h1, h2, h3 { font-family: var(--pixel); font-weight: normal; letter-spacing: 0; }
+  h1 { font-size: 54px; line-height: 54px; margin: 0 0 18px; }
+  h2 { font-size: 36px; line-height: 36px; margin: 64px 0 18px; }
+  h3 { font-size: 18px; line-height: 18px; margin: 28px 0 10px; color: var(--amber); }
+  p, li { max-width: 68ch; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 19px; line-height: 1.55; color: var(--text); }
+  .dim, p.dim { color: var(--dim); }
+  kbd { font: 18px/18px var(--pixel); color: #fff; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 6px; }
+  code { font: 18px/18px var(--pixel); color: #fff; }
+  pre { font: 18px/27px var(--pixel); background: var(--bottom); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 18px; margin: 0 0 16px; color: #fff; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { font: inherit; }
+  pre .p { color: var(--dim); user-select: none; }
+  ul, ol { padding-left: 24px; margin: 0 0 16px; }
+  li { margin-bottom: 8px; }
+  li::marker { color: var(--dim); }
+  strong { font-weight: 600; color: #fff; }
+  /* The boot screen: psboot's own, a logo with the log over it. */
+  .screen { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; margin: 0 0 36px;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.45)), linear-gradient(var(--top), var(--bottom));
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 24px 60px rgba(0,0,0,.45); }
+  .screen img { position: absolute; left: 50%; top: 38.2%; height: 25%; transform: translate(-50%, -50%); }
+  .log { position: absolute; inset: 0; margin: 0; padding: 1.25cqw 1.5cqw; font: 1.875cqw/1.875cqw var(--pixel); color: #fff;
+    background: none; border: 0; border-radius: 0; overflow: hidden; white-space: pre; text-shadow: 1px 1px 0 #000; }
+  .log .k { color: var(--dim); }
+  .log .e { color: var(--red); }
+  .log span { display: block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .log span { animation: line 1ms both; animation-delay: calc(var(--i) * 140ms + 300ms); }
+    @keyframes line { from { visibility: hidden; } to { visibility: visible; } }
+  }
+  /* Steps are a sequence: their numbers are the boot order. */
+  ol.steps { list-style: none; padding: 0; counter-reset: step; }
+  ol.steps > li { counter-increment: step; position: relative; padding-left: 52px; max-width: none; margin-bottom: 28px; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 36px; height: 36px;
+    font: 18px/36px var(--pixel); text-align: center; color: var(--bottom); background: var(--amber); border-radius: 9px; }
+  ol.steps h3 { margin: 6px 0 10px; color: var(--text); }
+  .note { border-left: 3px solid var(--amber-deep); padding: 4px 0 4px 16px; color: var(--dim); }
+  footer { margin-top: 72px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+  footer p { max-width: none; }
+  @media (max-width: 640px) {
+    h1 { font-size: 36px; line-height: 36px; }
+    h2 { font-size: 27px; line-height: 27px; margin-top: 48px; }
+    pre { font-size: 13.5px; line-height: 20px; }
+  }
+  .intro { display: grid; grid-template-columns: 1fr; }
+  .need { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 28px; padding: 0; list-style: none; }
+  .need li { max-width: none; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--dim); }
+  .need strong { display: block; margin-bottom: 4px; }
+  ol.steps ul { margin-top: 4px; }
+  ol.steps p, ol.steps li li { color: var(--dim); }
+  ol.steps strong { color: var(--text); }
+  /* psboot's menu, drawn in the screen. */
+  .shot { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 5cqw; padding-bottom: 6cqw; }
+  .shot .os { display: flex; flex-direction: column; align-items: center; gap: 1.6cqw; color: #fff; font-size: 1.7cqw; }
+  .shot .ico { width: 13cqw; height: 13cqw; border-radius: 3cqw; display: grid; place-items: center;
+    font: 6cqw/1 system-ui, sans-serif; font-weight: 600; color: #fff;
+    background: linear-gradient(#4a505a, #2a2e35); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1cqw 2cqw rgba(0,0,0,.35); }
+  .shot .on .ico { box-shadow: 0 0 0 .35cqw #fff, 0 1cqw 2cqw rgba(0,0,0,.35); }
+  .shot .ico.f { background: linear-gradient(#5b8fd6, #294f8a); }
+  .shot .ico.m { background: linear-gradient(#c9ccd2, #7d828b); color: #22252b; }
+  .corner { position: absolute; top: 1.6cqw; right: 2cqw; display: flex; gap: 1.2cqw; }
+  .corner svg { width: 2.2cqw; height: 2.2cqw; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; opacity: .85; }
+  .countdown { position: absolute; left: 0; right: 0; bottom: 5cqw; text-align: center; font: 1.875cqw/1 var(--pixel); color: var(--dim); max-width: none; margin: 0; white-space: pre; }
+</style>
+</head>
+<body>
+<main>
+  <nav class="top">
+    <a class="home" href="https://psboot.dev/">psboot</a>
+    <a href="https://images.psboot.dev/?platform=asahi">Images</a>
+    <a href="https://github.com/psboot-dev/psboot-asahi">Source</a>
+  </nav>
+
+  <div class="screen" role="img" aria-label="psboot's menu on a Mac: Fedora Linux and macOS">
+    <div class="corner" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".6"/></svg></div>
+    <div class="shot" aria-hidden="true">
+      <div class="os on"><span class="ico f">F</span>Fedora Linux Asahi Remix</div>
+      <div class="os"><span class="ico m">m</span>macOS</div>
+    </div>
+    <p class="countdown" aria-hidden="true">Arrows: choose   Enter: boot</p>
+  </div>
+
+  <h1>psboot for Apple Silicon Macs</h1>
+  <p class="lead">A boot menu next to macOS. It boots the Linux systems on the Mac's disk, and macOS when you ask for it.</p>
+
+  <h2>What you need</h2>
+  <ul class="need">
+    <li><strong>An M1 or M2 Mac</strong>the Macs Asahi Linux's installer supports, with macOS 13.5 or later.</li>
+    <li><strong>About 3 GB free</strong>for psboot's ESP (500 MB) and the small macOS volume each boot option needs.
+      The installer can shrink macOS.</li>
+    <li><strong>An administrator password</strong>and some time: the last step runs in macOS Recovery.</li>
+  </ul>
+  <p class="note">psboot is new on the Mac and tested on a MacBook Pro 14" (M2 Pro). Keep a backup of anything that
+    matters before changing partitions.</p>
+
+  <h2>Install</h2>
+  <ol class="steps">
+    <li>
+      <h3>Run the installer in macOS</h3>
+      <p>Open Terminal and run:</p>
+      <pre><code><span class="p">$ </span>curl -sSfL https://asahi.psboot.dev/install | sh</code></pre>
+      <p>This is Asahi Linux's installer with psboot as its only choice. Pick the free space (or let it shrink macOS),
+        name the boot option <code>psboot</code> and pick the macOS version for its firmware. When it is done it asks
+        you to shut the Mac down.</p>
+    </li>
+    <li>
+      <h3>Finish in Recovery</h3>
+      <p>With the Mac off, <strong>hold the power button</strong> until "Loading startup options" appears. Pick
+        <strong>psboot</strong> and follow the steps the installer printed: it sets the boot policy and asks for your
+        macOS user's password. The Mac then restarts into psboot.</p>
+    </li>
+    <li>
+      <h3>Install a Linux system</h3>
+      <p>psboot boots what is on the disk. Install a system with its own installer, such as
+        <a href="https://asahilinux.org/fedora/">Fedora Asahi Remix</a>, and it appears in psboot's menu. Each keeps
+        its own ESP.</p>
+      <p>From an installed bootc system you can move to one of the
+        <a href="https://images.psboot.dev/?platform=asahi">images built for Apple Silicon</a> (Bluefin LTS, Fedora
+        Silverblue and Kinoite, AlmaLinux and more), with Asahi's kernel:</p>
+      <pre><code><span class="p">$ </span>sudo bootc switch &lt;image&gt;</code></pre>
+      <p>An installer for those images that needs no other system first is not there yet.</p>
+    </li>
+  </ol>
+
+  <h2>Use</h2>
+  <ul>
+    <li>Hold the power button at startup to choose between <strong>macOS</strong> and <strong>psboot</strong>. To make
+      one the default, hold <kbd>Option</kbd> and pick "Always Use".</li>
+    <li>psboot boots the default entry by itself. <strong>Hold a key</strong> as it starts for its menu, or set a
+      countdown with <code>psboot.menu=10</code> in <code>psboot/config</code> on its ESP.</li>
+    <li>The menu's <strong>macOS</strong> entry starts macOS once; the next restart comes back to psboot.</li>
+    <li>The built-in keyboard and trackpad, USB-C keyboards and mice, and Wi-Fi work in the menu.</li>
+  </ul>
+
+  <h2>Update</h2>
+  <p class="dim">New builds are published here. Unzip <a href="latest.zip">latest.zip</a> over psboot's ESP (the EFI
+    partition the installer made for psboot, not another system's) after checking it against
+    <a href="SHA256SUMS">SHA256SUMS</a>. From Linux, with that ESP mounted at <code>/mnt</code>:</p>
+  <pre><code><span class="p">$ </span>curl -sSfL -O https://asahi.psboot.dev/latest.zip -O https://asahi.psboot.dev/SHA256SUMS
+<span class="p">$ </span>sha256sum --ignore-missing -c SHA256SUMS &amp;&amp; sudo unzip -o latest.zip -d /mnt</code></pre>
+
+  <h2>Remove</h2>
+  <p class="dim">In macOS, open Disk Utility, or run <code>diskutil list</code> in Terminal: delete the psboot ESP
+    ("EFI - PSBOO…") and the small APFS volume next to it that the installer made for the psboot boot option.</p>
+
+  <footer>
+    <p>psboot on the Mac stands on <a href="https://asahilinux.org">Asahi Linux</a>'s work: its installer, m1n1,
+      U-Boot and kernel. This project is not part of Asahi Linux, and Asahi Linux does not support it. The pixel font is
+      <a href="https://terminus-font.sourceforge.net/">Terminus Font</a> (SIL OFL 1.1).</p>
+  </footer>
+</main>
+</body>
+</html>
