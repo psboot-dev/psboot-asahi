@@ -17,8 +17,10 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a 1 GB FAT ESP 
   psboot's logo, which psboot draws where m1n1 did, behind its log, from its start to the system it boots.
 
 U-Boot loads psboot from that ESP without a prompt, with the Mac's firmware that the installer copied from macOS
-(`vendorfw/firmware.cpio`) as its initrd, and keeps EFI variables Linux can set. Updating psboot is replacing the
-files of the second item; `boot.bin` changes only with m1n1, the device trees or U-Boot.
+(`vendorfw/firmware.cpio`) as its initrd, and keeps EFI variables Linux can set. It does so over m1n1's logo, with
+no logo of its own, no USB and no line on the screen but its version; only without psboot there does it start USB
+and show its console, to boot from a USB drive. Updating psboot is replacing the files of the second item;
+`boot.bin` changes only with m1n1, the device trees or U-Boot.
 
 To update an installed psboot, take **Update psboot…** in its Advanced menu: with a network, it downloads the files
 that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on the ESP it was
