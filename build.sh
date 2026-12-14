@@ -119,11 +119,13 @@ if [ -z "${PSBOOT:-}" ]; then
     # "Update psboot…" takes the ESP's files from where this site is published.
     { cat "$here/install.conf"; echo "update=$REPO_BASE/esp"; } > "$w/install.conf"
     # "Install Linux…" in free space and "Remove Linux…": psboot with its install feature, and in the initramfs
-    # psboot-install with install.conf, and https, by which the menu has the catalog.
+    # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's
+    # boot logo too, where m1n1 draws it: U-Boot gives none.
     (cd "$p" && FEATURES=install sh build/install.sh aarch64)
-    FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install HOSTAP=$h \
+    FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install,logo HOSTAP=$h \
         PSBOOT_INSTALLER="${CARGO_TARGET_DIR:-$p/target}/aarch64-unknown-linux-musl/release/psboot-install" \
-        PSBOOT_INSTALLER_CONF=$w/install.conf sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
+        PSBOOT_INSTALLER_CONF=$w/install.conf PSBOOT_LOGO=$here/artwork/m1n1-256.png \
+        sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
     PSBOOT=$w/out/psboot-aarch64.zip
 fi
 unzip -q "$PSBOOT" -d "$w/esp"

@@ -13,7 +13,8 @@ It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a 1 GB FAT ESP 
   from the Asahi kernel at `linux.rev`, and Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines.
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot at `psboot.rev`, built here on the Asahi kernel at
   `linux.rev` with psboot's kernel config, `kernel.config`'s options and the kernel patches in `patches/series`;
-  each says why it is needed. Its initramfs has psboot's own installer, psboot-install, with `install.conf`.
+  each says why it is needed. Its initramfs has psboot's own installer, psboot-install, with `install.conf`, and
+  psboot's logo, which psboot draws where m1n1 did, behind its log, from its start to the system it boots.
 
 U-Boot loads psboot from that ESP without a prompt, with the Mac's firmware that the installer copied from macOS
 (`vendorfw/firmware.cpio`) as its initrd, and keeps EFI variables Linux can set. Updating psboot is replacing the
