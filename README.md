@@ -19,7 +19,9 @@ U-Boot loads psboot from that ESP without a prompt, with the Mac's firmware that
 (`vendorfw/firmware.cpio`) as its initrd, and keeps EFI variables Linux can set. Updating psboot is replacing the
 files of the second item; `boot.bin` changes only with m1n1, the device trees or U-Boot.
 
-To update an installed psboot, unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
+To update an installed psboot, take **Update psboot…** in its Advanced menu: with a network, it downloads the files
+that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on the ESP it was
+started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
 partition the installer made for psboot, not another OS's) once it matches
 [SHA256SUMS](https://asahi.psboot.dev/SHA256SUMS), for example from Linux with the ESP mounted at `/mnt`:
 
@@ -34,7 +36,7 @@ A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, with its own kern
 [update-m1n1/m1n1.bin](https://asahi.psboot.dev/update-m1n1/m1n1.bin) (m1n1 with psboot's logo) as `M1N1=` and
 [update-m1n1/u-boot-nodtb.bin](https://asahi.psboot.dev/update-m1n1/u-boot-nodtb.bin) as `U_BOOT=`; both are in
 `SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main).
-Unzipping `latest.zip` puts psboot's own `boot.bin` back until `update-m1n1` runs again.
+Update psboot… and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
 
 ## Installing Linux
 
@@ -65,7 +67,7 @@ it to one of those images.
 ## Build
 
 `./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`),
-`latest.zip` (that ESP's files alone) and `update-m1n1/`, with `SHA256SUMS` of them: m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev`
+`latest.zip` (that ESP's files alone), `esp/` (the same, one by one, for Update psboot…) and `update-m1n1/`, with `SHA256SUMS` of them: m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev`
 (its own release, not tied to psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), musl-gcc
 (`musl-tools`) for psboot-install, Rust with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Usage: ./build.sh <site>   the asahi-installer repository psboot installs from (and web/index.html, its page): installer_data.json,
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
-#                            latest.zip, that ESP's files alone to update an installed one; update-m1n1/m1n1.bin
+#                            latest.zip, that ESP's files alone to update an installed one, and esp/, the same one by one with
+#                            their SHA256SUMS for psboot's own "Update psboot…"; update-m1n1/m1n1.bin
 #                            (m1n1 with the logo) and update-m1n1/u-boot-nodtb.bin, update-m1n1's M1N1= and U_BOOT=;
 #                            SHA256SUMS of all four
 # KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
@@ -115,12 +116,14 @@ if [ -z "${PSBOOT:-}" ]; then
         bash "$p/build/hostap.sh" "$h"
         done_ "$h"
     }
+    # "Update psboot…" takes the ESP's files from where this site is published.
+    { cat "$here/install.conf"; echo "update=$REPO_BASE/esp"; } > "$w/install.conf"
     # "Install Linux…" in free space and "Remove Linux…": psboot with its install feature, and in the initramfs
     # psboot-install with install.conf, and https, by which the menu has the catalog.
     (cd "$p" && FEATURES=install sh build/install.sh aarch64)
     FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install HOSTAP=$h \
         PSBOOT_INSTALLER="${CARGO_TARGET_DIR:-$p/target}/aarch64-unknown-linux-musl/release/psboot-install" \
-        PSBOOT_INSTALLER_CONF=$here/install.conf sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
+        PSBOOT_INSTALLER_CONF=$w/install.conf sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
     PSBOOT=$w/out/psboot-aarch64.zip
 fi
 unzip -q "$PSBOOT" -d "$w/esp"
@@ -135,6 +138,10 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg" && find esp psboot.icns | LC_ALL=C sort | zip -q -X "$site/os/$name" -@)
 # The same files to unzip over an installed ESP.
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
+# And one by one with their own SHA256SUMS, for "Update psboot…" in psboot's menu.
+cp -r "$w/pkg/esp" "$site/esp"
+(cd "$site/esp" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > "$w/esp.sums")
+mv "$w/esp.sums" "$site/esp/SHA256SUMS"
 (cd "$site" && sha256sum "os/$name" latest.zip update-m1n1/* > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
 cp "$here/web/index.html" "$here/web/psboot-log.woff2" "$site/"
