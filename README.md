@@ -53,7 +53,9 @@ been tried on a Mac, try it only on one whose data is backed up.
    of it, or less. Before anything is written it says what changes: one new partition in the free space, between
    psboot's ESP and the recovery partition at the end of the disk. The recovery partition's number, and that of any
    other partition after the free space, goes up by one (5 becomes 6, for example); nothing is moved or resized,
-   and macOS and its data are not touched. The system is installed on ostree, its kernel in its own `/boot`, and
+   and macOS and its data are not touched. The system is installed on ostree, its kernel in its own `/boot`, or on
+   composefs (one such system per ESP), its kernels and entries on psboot's ESP beside psboot's
+   files, which stay as they are;
    psboot's menu boots it.
 3. "Remove Linux…" in the same menu deletes a partition "Install Linux…" made (its GPT name starts with
    `psboot:`), after asking twice; the recovery partition gets its number back and the space is free again.
