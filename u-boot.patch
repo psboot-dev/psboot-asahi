@@ -1,0 +1,10 @@
+diff --git a/board/apple/mac/psboot.env b/board/apple/mac/psboot.env
+new file mode 100644
+index 0000000..d0c053c
+--- /dev/null
++++ b/board/apple/mac/psboot.env
+@@ -0,0 +1,4 @@
++/* mac.env with U-Boot's console on serial alone: psboot's bootcmd puts it on the screen where it is wanted. */
++#include <../board/apple/mac/mac.env>
++stdout=serial
++stderr=serial
