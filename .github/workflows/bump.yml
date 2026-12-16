@@ -32,7 +32,10 @@ jobs:
         id: rev
         run: |
           old="$(cat psboot.rev)"
-          new="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot" refs/heads/main | cut -f1)"
+          # On its own line: a failed ls-remote fails the job, with no empty pin made of it.
+          refs="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot" refs/heads/main)"
+          new="${refs%%[[:space:]]*}"
+          [[ $new =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit: $new"; exit 1; }
           echo "psboot $old -> $new"
           echo "$new" > psboot.rev
           echo "old=$old" >> "$GITHUB_OUTPUT"
