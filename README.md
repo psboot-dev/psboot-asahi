@@ -22,6 +22,9 @@ no logo of its own, no USB and no line on the screen but its version; only witho
 and show its console, to boot from a USB drive. Updating psboot is replacing the files of the second item;
 `boot.bin` changes only with m1n1, the device trees or U-Boot.
 
+On a Mac with a notch, U-Boot passes psboot `psboot.screen_top_offset=` with the notch's height from m1n1's device
+tree, so that psboot draws its logo where m1n1 drew it.
+
 To update an installed psboot, take **Update psboot…** in its Advanced menu: with a network, it downloads the files
 that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on the ESP it was
 started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
