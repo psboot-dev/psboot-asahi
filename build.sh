@@ -10,6 +10,8 @@
 # PSBOOT_SRC=<dir>           a checkout of psboot at psboot.rev, in place of fetching it
 # REPO_BASE=<url>            where <site> is published (default https://asahi.psboot.dev)
 set -eu
+# Where the shell has it (dash 0.5.12, bash, busybox): a pipeline fails when any part of it does.
+(set -o pipefail) 2> /dev/null && set -o pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1/os"
 site=$(realpath "$1")
@@ -133,6 +135,8 @@ unzip -q "$PSBOOT" -d "$w/esp"
 rm -f "$w/esp/psboot/uboot-shim"
 
 name=psboot-$(date -u +%Y%m%d%H%M).zip
+# A second run into the same <site> starts these over: zip would add to an old archive, cp -r would nest esp/esp.
+rm -rf "$site/os/$name" "$site/latest.zip" "$site/esp"
 mkdir "$w/pkg"
 cp "$here/artwork/psboot.icns" "$w/pkg/"
 mv "$w/esp" "$w/pkg/esp"
