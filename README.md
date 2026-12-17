@@ -41,7 +41,8 @@ EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machi
 A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, with its own kernel's device trees, from
 [update-m1n1/m1n1.bin](https://asahi.psboot.dev/update-m1n1/m1n1.bin) (m1n1 with psboot's logo) as `M1N1=` and
 [update-m1n1/u-boot-nodtb.bin](https://asahi.psboot.dev/update-m1n1/u-boot-nodtb.bin) as `U_BOOT=`; both are in
-`SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main).
+`SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main),
+with `psboot.efi` and its plugins, which images take for `psbootctl update`.
 Update psboot… and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
 
 ## Installing Linux
@@ -79,7 +80,7 @@ it to one of those images.
 (its own release, not tied to psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), musl-gcc
 (`musl-tools`) for psboot-install, Rust with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
-`update-m1n1/` as `psboot-asahi` on ghcr.io.
+`update-m1n1/`'s files with psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io.
 
 ## License
 

@@ -63,7 +63,8 @@ jobs:
           ccache -z
           KEPT=kept ./build.sh site
           ccache -s
-      # update-m1n1/ for images, which pins a commit of this repository: psboot-asahi:<sha12>, latest on main.
+      # What images, which pins a commit of this repository, takes: update-m1n1/'s files, and psboot as on the ESP
+      # (psboot.efi, the plugins) for the image's psbootctl update. psboot-asahi:<sha12>, latest on main.
       - name: Push
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -77,9 +78,14 @@ jobs:
           [ "$GITHUB_REF_NAME" != main ] || tags+=" latest"
           [ "$GITHUB_EVENT_NAME" != pull_request ] || tags+=" pr-$PR"
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          cd site/update-m1n1
+          a="$RUNNER_TEMP/artifact"
+          mkdir "$a"
+          cp site/update-m1n1/m1n1.bin site/update-m1n1/u-boot-nodtb.bin "$a/"
+          cp site/esp/EFI/BOOT/BOOTAA64.EFI "$a/psboot.efi"
+          find site/esp/psboot -name '*.psb' -exec cp {} "$a/" \;
+          cd "$a"
           for t in $tags; do
-            sudo podman artifact add "$image:$t" m1n1.bin u-boot-nodtb.bin
+            sudo podman artifact add "$image:$t" ./*
             sudo podman artifact push "$image:$t"
           done
       - id: key
