@@ -1,3 +1,11 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] nvme: apple: Reset the ANS at shutdown for kexec
+
+A kernel started by kexec finds the ANS coprocessor as this kernel left
+it. When a kexec is in progress, reset it at shutdown, as U-Boot does at
+its handoff.
+---
 diff --git a/drivers/nvme/host/apple.c b/drivers/nvme/host/apple.c
 index a0f82bc11..935126a67 100644
 --- a/drivers/nvme/host/apple.c

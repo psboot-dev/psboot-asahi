@@ -1,3 +1,12 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] iommu: apple-dart: Keep devices behind a locked DART off this kernel's tables
+
+A locked DART (the display's) keeps the boot loader's page tables, and a
+kernel started by kexec takes them over. A device attached to this
+kernel's tables would read freed memory after the kexec. Leave such
+devices out of the IOMMU.
+---
 diff --git a/drivers/iommu/apple-dart.c b/drivers/iommu/apple-dart.c
 index 399f8f804..fcffaf86b 100644
 --- a/drivers/iommu/apple-dart.c
