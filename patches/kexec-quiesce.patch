@@ -1,3 +1,13 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] soc: apple: Quiesce the SMC and the RTKit helper for kexec
+
+A kernel started by kexec finds the SMC and the coprocessors behind the
+RTKit helper as this kernel left them, running, and they never answer it.
+When a kexec is in progress, shut down the SMC's RTKit and stop the
+helper's CPU as on removal, so that the next kernel finds them as a boot
+loader leaves them.
+---
 diff --git a/drivers/mfd/macsmc.c b/drivers/mfd/macsmc.c
 index 31540f67d..87e68f4e4 100644
 --- a/drivers/mfd/macsmc.c

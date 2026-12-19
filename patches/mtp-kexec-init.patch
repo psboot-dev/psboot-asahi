@@ -1,3 +1,16 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] HID: dockchannel: Hand MTP's announcements to a kernel started by kexec
+
+MTP announces its interfaces (the comm INIT and READY packets) once. A
+kernel started by kexec never sees them, and has no keyboard or trackpad.
+Keep the packets as received; at a kexec, wait for the interfaces that are
+still starting (5 s at most), stop reading and sending, and once MTP is
+quiesced put the packets back into the FIFO from MTP's side, as U-Boot
+does at its handoff. One packet at a time is written into the FIFO,
+whatever the interface. dockchannel gains dockchannel_rx_count() and
+dockchannel_tx_empty() for this.
+---
 diff --git a/drivers/hid/dockchannel-hid/dockchannel-hid.c b/drivers/hid/dockchannel-hid/dockchannel-hid.c
 index 315f26a9..b70f90ba 100644
 --- a/drivers/hid/dockchannel-hid/dockchannel-hid.c
