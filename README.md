@@ -47,8 +47,9 @@ Update psboot… and unzipping `latest.zip` put psboot's own `boot.bin` back unt
 
 ## Installing Linux
 
-**This has not been run on a real Mac yet.** It writes the partition table of the disk macOS is on: until it has
-been tried on a Mac, try it only on one whose data is backed up.
+psboot, and Fedora through it, boot on a MacBook Pro 14" (M2 Pro), with its keyboard, trackpad, NVMe and USB-C,
+and "Install Linux…" has run there; no other Mac has been tried. **It writes the partition table of the disk macOS
+is on:** try it only on a Mac whose data is backed up.
 
 1. Leave free space for Linux. In the Asahi installer, `r` ("Resize an existing partition to make space for a new
    OS") shrinks macOS; then `f` ("Install an OS into free space") installs psboot, which takes 3.5 GB of that space
@@ -67,9 +68,6 @@ been tried on a Mac, try it only on one whose data is backed up.
    `psboot:`), after asking twice; the recovery partition gets its number back and the space is free again.
    Nothing else can be removed there.
 
-Only a Mac shows whether macOS, its recovery and Asahi's U-Boot are content with the renumbered recovery partition,
-whether psboot's kernel takes the new table while it runs, and whether the install itself works there.
-
 The other way: from a bootc system installed with its own installer, `sudo bootc switch <image>` moves
 it to one of those images.
 
@@ -82,10 +80,12 @@ it there for such an image; a daily timer keeps it current. Still missing on suc
 ## Build
 
 `./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`),
-`latest.zip` (that ESP's files alone), `esp/` (the same, one by one, for Update psboot…) and `update-m1n1/`, with `SHA256SUMS` of them: m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev`
-(its own release, not tied to psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with psboot's build needs (see its `qemu-arm` job), musl-gcc
-(`musl-tools`) for psboot-install, Rust with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
-between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
+`latest.zip` (that ESP's files alone), `esp/` (the same, one by one, for Update psboot…) and `update-m1n1/`, with
+`SHA256SUMS` of them: m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (its own release, not tied to
+psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with
+psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboot-install, Rust with
+`aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot
+builds between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
 `update-m1n1/`'s files with psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io.
 `./bundle.sh <psboot> <psboot-install> <out>` makes the kernel bundle from the copr's latest kernel-16k (podman, a
 Fedora container), which the workflow pushes as `psboot-asahi-platform`.
