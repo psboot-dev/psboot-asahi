@@ -93,7 +93,7 @@ kept "$u" "$here/u-boot.rev" "$here/u-boot.config" "$p/uefi/build.sh" || {
 gzip -9n < "$u/u-boot-nodtb.bin" > "$w/u-boot.bin.gz"
 mkdir -p "$w/esp/m1n1"
 # psboot's logo in place of Asahi's, as m1n1's LOGO= makes it: a payload of the 256 and 128 pixel ones on black.
-im=$(command -v magick || command -v convert)
+im=$(command -v magick || command -v convert) || { echo "ImageMagick is needed" >&2 && exit 1; }
 {
     printf m1n1_logo_256128
     for s in 256 128; do "$im" "$here/artwork/m1n1-$s.png" -background black -flatten -depth 8 rgba:-; done
@@ -109,7 +109,10 @@ if [ -z "${PSBOOT:-}" ]; then
     kept "$k" "$here/linux.rev" "$here/kernel.config" "$here"/patches/series "$here"/patches/*.patch \
         "$p/kernel/aarch64.config" "$p/build/kernel.sh" || {
         git -C "$w/linux" sparse-checkout disable
-        while read -r f; do git -C "$w/linux" apply "$here/patches/$f"; done < "$here/patches/series"
+        while read -r f; do
+            case $f in '' | '#'*) continue ;; esac
+            git -C "$w/linux" apply "$here/patches/$f"
+        done < "$here/patches/series"
         KERNEL_TREE=$w/linux KERNEL_CONFIG=$here/kernel.config bash "$p/build/kernel.sh" "$k"
         done_ "$k"
     }
@@ -141,7 +144,7 @@ rm -f "$w/esp/psboot/uboot-shim"
 
 name=psboot-$(date -u +%Y%m%d%H%M).zip
 # A second run into the same <site> starts these over: zip would add to an old archive, cp -r would nest esp/esp.
-rm -rf "$site/os/$name" "$site/latest.zip" "$site/esp"
+rm -rf "$site/os"/psboot-*.zip "$site/latest.zip" "$site/esp"
 mkdir "$w/pkg"
 cp "$here/artwork/psboot.icns" "$w/pkg/"
 mv "$w/esp" "$w/pkg/esp"
