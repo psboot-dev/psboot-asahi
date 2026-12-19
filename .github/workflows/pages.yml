@@ -76,9 +76,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi"
-          tags="${COMMIT::12}"
+          tags=""
           [ "$GITHUB_REF_NAME" != main ] || tags+=" latest"
           [ "$GITHUB_EVENT_NAME" != pull_request ] || tags+=" pr-$PR"
+          # push <image> <files>...: <image>:<sha12> once, whose digest images pins; the other tags name that digest.
+          push() {
+            local i="$1:${COMMIT::12}"
+            shift
+            if ! sudo skopeo inspect --raw "docker://$i" >/dev/null 2>&1; then
+              sudo podman artifact add "$i" "$@"
+              sudo podman artifact push "$i"
+            fi
+            for t in $tags; do sudo skopeo copy -q --retry-times 3 --preserve-digests "docker://$i" "docker://${i%:*}:$t"; done
+          }
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           a="$RUNNER_TEMP/artifact"
           mkdir "$a"
@@ -86,16 +96,10 @@ jobs:
           cp site/esp/EFI/BOOT/BOOTAA64.EFI "$a/psboot.efi"
           find site/esp/psboot -name '*.psb' -exec cp {} "$a/" \;
           cd "$a"
-          for t in $tags; do
-            sudo podman artifact add "$image:$t" ./*
-            sudo podman artifact push "$image:$t"
-          done
+          push "$image" ./*
           # The kernel bundle, which psboot-install kernel takes (latest by default).
           cd "$GITHUB_WORKSPACE/bundle"
-          for t in $tags; do
-            sudo podman artifact add "$image-platform:$t" vmlinuz bundle.img cmdline release native esp
-            sudo podman artifact push "$image-platform:$t"
-          done
+          push "$image-platform" vmlinuz bundle.img cmdline release native esp
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
