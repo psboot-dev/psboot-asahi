@@ -7,7 +7,7 @@
             "next_object": "m1n1/boot.bin",
             "package": "@PACKAGE@",
             "icon": "psboot.icns",
-            "supported_fw": ["13.5", "14.8.3"],
+            "supported_fw": ["13.5"],
             "partitions": [
                 {
                     "name": "EFI",
