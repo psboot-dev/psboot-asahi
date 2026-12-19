@@ -2,16 +2,27 @@
 # The Asahi kernel bundle (README): Fedora Asahi Remix's kernel-16k (the @asahi/kernel copr) as psboot's kernel bundle
 # (its build/kernel-bundle.sh), which psboot boots for an image whose kernel is not an Asahi one (no CONFIG_DRM_ASAHI),
 # with the ESP's vendorfw/firmware.cpio (the Mac's own firmware) after it, and psboot-install as its updater.
-# Usage: ./bundle.sh <psboot checkout> <psboot-install, aarch64> <out>
+# Usage: ./bundle.sh <psboot checkout> <psboot-install, aarch64> <out>   the kernel-16k of kernel-16k.rev
+#        ./bundle.sh newest                                             kernel-16k.rev for the copr's newest, on stdout
+# kernel-16k.rev: sha256sum's lines for the four RPMs, whose names carry the version.
 # FEDORA=<release>   the copr's Fedora (default 45); PODMAN=<podman> (default podman)
 set -eu
-p=$(realpath "$1")
-installer=$(realpath "$2")
-out=$(realpath -m "$3")
+here=$(cd "$(dirname "$0")" && pwd)
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
+newest=
+if [ "$1" = newest ]; then
+    newest=1
+else
+    p=$(realpath "$1")
+    installer=$(realpath "$2")
+    out=$(realpath -m "$3")
+    [ -f "$here/kernel-16k.rev" ] || { echo "kernel-16k.rev is missing: the bump workflow writes it" >&2 && exit 1; }
+    cp "$here/kernel-16k.rev" "$w/"
+fi
 
-${PODMAN:-podman} run --rm --arch arm64 -v "$w:/out" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
+# Its output on stderr: stdout is newest's lines alone.
+${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -v "$w:/out" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
     copr=https://download.copr.fedorainfracloud.org/results/@asahi/kernel
     cat > /etc/yum.repos.d/asahi-kernel.repo <<EOF
 [asahi-kernel]
@@ -20,7 +31,17 @@ baseurl=$copr/fedora-\$releasever-\$basearch/
 EOF
     dnf -y -q install cpio curl kmod >/dev/null
     mkdir /tmp/rpms /out/k && cd /tmp/rpms
-    dnf -q download --repo asahi-kernel kernel-16k-core kernel-16k-modules-core kernel-16k-modules kernel-16k-modules-extra
+    if [ -n "$NEWEST" ]; then
+        dnf -q download --repo asahi-kernel kernel-16k-core kernel-16k-modules-core kernel-16k-modules kernel-16k-modules-extra
+        v=$(ls kernel-16k-core-*.rpm)
+        v=${v#kernel-16k-core-}
+        for n in modules-core modules modules-extra; do
+            [ -e "kernel-16k-$n-$v" ] || { echo "kernel-16k-$n is not at kernel-16k-core-$v" >&2 && exit 1; }
+        done
+    else
+        dnf -q download --repo asahi-kernel $(sed "s/^[0-9a-f]*  \(.*\)\.rpm$/\1/" /out/kernel-16k.rev)
+        sha256sum --quiet -c /out/kernel-16k.rev
+    fi
     ls
     # dnf checks signatures in a transaction, not on a download: each package against the copr key, before cpio.
     curl -sSfL -o /tmp/copr.gpg "$copr/pubkey.gpg"
@@ -32,6 +53,10 @@ EOF
             *) echo "$r: not signed by $copr/pubkey.gpg" >&2 && exit 1 ;;
         esac
     done
+    if [ -n "$NEWEST" ]; then
+        sha256sum *.rpm > /out/rev
+        exit
+    fi
     for r in *.rpm; do rpm2cpio "$r" | (cd /out/k && cpio -idm --quiet); done
     # Their packages list /lib/modules.
     m=/out/k/lib/modules
@@ -41,7 +66,11 @@ EOF
     # depmod -b reads <base>/lib/modules.
     mkdir -p /tmp/b/lib && ln -s /out/modules /tmp/b/lib/modules && depmod -b /tmp/b "$v"
     rm -rf /out/k
-'
+' >&2
+if [ -n "$newest" ]; then
+    cat "$w/rev"
+    exit
+fi
 v=$(ls "$w/modules")
 config=$w/modules/$v/config
 # What the Macs need, as images checks a kernel-16k in an image; CONFIG_DRM_ASAHI is the bundle's native symbol.

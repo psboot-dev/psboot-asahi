@@ -74,8 +74,9 @@ it to one of those images.
 An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on Fedora Asahi Remix's
 kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its
 `/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install Linux…" puts
-it there for such an image; a daily timer keeps it current. Still missing on such an image: the speakers
-(speakersafetyd, asahi-audio) and, where its Mesa has no Asahi driver, the GPU.
+it there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Still
+missing on such an image: the speakers (speakersafetyd, asahi-audio) and, where its Mesa has no Asahi driver, the
+GPU.
 
 ## Build
 
@@ -87,8 +88,10 @@ psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboo
 `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot
 builds between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
 `update-m1n1/`'s files with psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io.
-`./bundle.sh <psboot> <psboot-install> <out>` makes the kernel bundle from the copr's latest kernel-16k (podman, a
-Fedora container), which the workflow pushes as `psboot-asahi-platform`.
+`./bundle.sh <psboot> <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that
+`kernel-16k.rev` names by their sha256 (podman, a Fedora container), which the workflow pushes as
+`psboot-asahi-platform`. The `bump` workflow proposes the newest of each `*.rev` in its own pull request; one that
+changes what a Mac boots or installs is tried on a Mac before it is merged.
 
 ## License
 
