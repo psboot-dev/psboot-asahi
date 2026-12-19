@@ -17,15 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  psboot:
+  rev:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-    env:
-      GH_TOKEN: ${{ github.token }}
+    outputs:
+      old: ${{ steps.rev.outputs.old }}
+      new: ${{ steps.rev.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: psboot.rev at psboot's main
@@ -37,15 +34,28 @@ jobs:
           new="${refs%%[[:space:]]*}"
           [[ $new =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit: $new"; exit 1; }
           echo "psboot $old -> $new"
-          echo "$new" > psboot.rev
           echo "old=$old" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
+
+  psboot:
+    needs: rev
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The psboot-bump pull request
-        if: github.event_name != 'pull_request'
         env:
-          OLD: ${{ steps.rev.outputs.old }}
-          NEW: ${{ steps.rev.outputs.new }}
+          OLD: ${{ needs.rev.outputs.old }}
+          NEW: ${{ needs.rev.outputs.new }}
         run: |
+          echo "$NEW" > psboot.rev
           if git diff --quiet -- psboot.rev; then echo "psboot.rev is psboot's main"; exit 0; fi
           if git fetch -q origin psboot-bump 2>/dev/null && git diff --quiet FETCH_HEAD -- psboot.rev; then
             echo "psboot-bump already has this"; exit 0

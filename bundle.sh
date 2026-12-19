@@ -12,17 +12,26 @@ w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 
 ${PODMAN:-podman} run --rm --arch arm64 -v "$w:/out" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
+    copr=https://download.copr.fedorainfracloud.org/results/@asahi/kernel
     cat > /etc/yum.repos.d/asahi-kernel.repo <<EOF
 [asahi-kernel]
 name=Fedora Asahi Remix kernel copr
-baseurl=https://download.copr.fedorainfracloud.org/results/@asahi/kernel/fedora-\$releasever-\$basearch/
-gpgcheck=1
-gpgkey=https://download.copr.fedorainfracloud.org/results/@asahi/kernel/pubkey.gpg
+baseurl=$copr/fedora-\$releasever-\$basearch/
 EOF
-    dnf -y -q install cpio kmod >/dev/null
+    dnf -y -q install cpio curl kmod >/dev/null
     mkdir /tmp/rpms /out/k && cd /tmp/rpms
     dnf -q download --repo asahi-kernel kernel-16k-core kernel-16k-modules-core kernel-16k-modules kernel-16k-modules-extra
     ls
+    # dnf checks signatures in a transaction, not on a download: each package against the copr key, before cpio.
+    curl -sSfL -o /tmp/copr.gpg "$copr/pubkey.gpg"
+    rpmkeys --import /tmp/copr.gpg
+    for r in *.rpm; do
+        # An unsigned package passes with "digests OK" alone.
+        case $(rpmkeys --checksig "$r") in
+            *" signatures OK") ;;
+            *) echo "$r: not signed by $copr/pubkey.gpg" >&2 && exit 1 ;;
+        esac
+    done
     for r in *.rpm; do rpm2cpio "$r" | (cd /out/k && cpio -idm --quiet); done
     # Their packages list /lib/modules.
     m=/out/k/lib/modules
