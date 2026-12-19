@@ -1,13 +1,16 @@
 name: bump
 
-# psboot.rev follows psboot's main: a new head becomes the psboot-bump pull request, which pages then builds.
+# Each pin follows its upstream in a <pin>-bump pull request, which pages then builds: psboot.rev psboot's main,
+# linux.rev, u-boot.rev and m1n1.rev the newest Asahi release tag, kernel-16k.rev the copr's newest kernel-16k and
+# installer.rev the Asahi installer its CDN calls latest. A bump of what a Mac boots or installs is tried on a Mac
+# before it is merged.
 
 on:
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/bump.yml]
+    paths: [.github/workflows/bump.yml, bundle.sh]
 
 permissions:
   contents: read
@@ -18,26 +21,57 @@ concurrency:
 
 jobs:
   rev:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # Arm64 for bundle.sh's container.
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
     outputs:
-      old: ${{ steps.rev.outputs.old }}
-      new: ${{ steps.rev.outputs.new }}
+      psboot: ${{ steps.rev.outputs.psboot }}
+      linux: ${{ steps.rev.outputs.linux }}
+      u_boot: ${{ steps.rev.outputs.u_boot }}
+      m1n1: ${{ steps.rev.outputs.m1n1 }}
+      kernel_16k: ${{ steps.rev.outputs.kernel_16k }}
+      installer: ${{ steps.rev.outputs.installer }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: psboot.rev at psboot's main
+      - name: Tools
+        run: sudo apt-get install -y -qq podman >/dev/null
+      - name: The newest of each pin
         id: rev
         run: |
-          old="$(cat psboot.rev)"
-          # On its own line: a failed ls-remote fails the job, with no empty pin made of it.
+          # Each value on its own line: a failed command fails the job, with no empty pin made of it.
+          # newest <repository> <tag ERE>: "<tag> <commit>" of the highest matching tag, the commit an annotated tag
+          # points at (build.sh's clone checks that one).
+          newest() {
+            local refs t
+            refs="$(git ls-remote --tags "$1")" || return 1
+            t="$(sed -n 's|^[0-9a-f]*\trefs/tags/\([^^]*\)$|\1|p' <<<"$refs" | grep -E "^$2\$" | sort -V | tail -n 1)"
+            [ -n "$t" ] || { echo "::error::$1: no tag matches $2"; return 1; }
+            awk -v r="refs/tags/$t" -v t="$t" '$2 == r { c = $1 } $2 == r "^{}" { p = $1 } END { print t, (p ? p : c) }' <<<"$refs"
+          }
+          # out <name> <value>: the output <name>
+          out() {
+            echo "$1: $2"
+            printf '%s<<EOF_PIN\n%s\nEOF_PIN\n' "$1" "$2" >> "$GITHUB_OUTPUT"
+          }
           refs="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot" refs/heads/main)"
-          new="${refs%%[[:space:]]*}"
-          [[ $new =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit: $new"; exit 1; }
-          echo "psboot $old -> $new"
-          echo "old=$old" >> "$GITHUB_OUTPUT"
-          echo "new=$new" >> "$GITHUB_OUTPUT"
+          psboot="${refs%%[[:space:]]*}"
+          [[ $psboot =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit: $psboot"; exit 1; }
+          out psboot "$psboot"
+          linux="$(newest https://github.com/AsahiLinux/linux 'asahi-[0-9]+\.[0-9]+(\.[0-9]+)*-[0-9]+')"
+          out linux "$linux"
+          u_boot="$(newest https://github.com/AsahiLinux/u-boot 'asahi-v[0-9]+\.[0-9]+-[0-9]+')"
+          out u_boot "$u_boot"
+          m1n1="$(newest https://github.com/AsahiLinux/m1n1 'v[0-9]+(\.[0-9]+)*')"
+          out m1n1 "$m1n1"
+          kernel="$(sudo ./bundle.sh newest)"
+          out kernel_16k "$kernel"
+          v="$(curl -sSfL https://cdn.asahilinux.org/installer/latest)"
+          [[ $v =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::not an installer version: $v"; exit 1; }
+          curl -sSfL -o "$RUNNER_TEMP/installer.tar.gz" "https://cdn.asahilinux.org/installer/installer-$v.tar.gz"
+          sha="$(sha256sum "$RUNNER_TEMP/installer.tar.gz")"
+          out installer "$v ${sha%% *}"
 
-  psboot:
+  pr:
     needs: rev
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
@@ -50,27 +84,53 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: The psboot-bump pull request
+      - name: The pull request of each pin that moved
         env:
-          OLD: ${{ needs.rev.outputs.old }}
-          NEW: ${{ needs.rev.outputs.new }}
+          PSBOOT: ${{ needs.rev.outputs.psboot }}
+          LINUX: ${{ needs.rev.outputs.linux }}
+          U_BOOT: ${{ needs.rev.outputs.u_boot }}
+          M1N1: ${{ needs.rev.outputs.m1n1 }}
+          KERNEL: ${{ needs.rev.outputs.kernel_16k }}
+          INSTALLER: ${{ needs.rev.outputs.installer }}
         run: |
-          echo "$NEW" > psboot.rev
-          if git diff --quiet -- psboot.rev; then echo "psboot.rev is psboot's main"; exit 0; fi
-          if git fetch -q origin psboot-bump 2>/dev/null && git diff --quiet FETCH_HEAD -- psboot.rev; then
-            echo "psboot-bump already has this"; exit 0
-          fi
-          title="psboot ${NEW::7}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "$title" -- psboot.rev
-          git push -f origin HEAD:refs/heads/psboot-bump
-          body="psboot.rev to psboot's main: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot/compare/${OLD::12}...${NEW::12}"
-          n="$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:psboot-bump&state=open" --jq '.[0].number // empty')"
-          if [ -z "$n" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$title" -f head=psboot-bump -f base=main -f body="$body" --jq .html_url
-          else
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$n" -f title="$title" -f body="$body" --jq .html_url
-          fi
-          # Pushes and pull requests made with this token start no workflows; a dispatch does.
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=psboot-bump
+          tried="Try it on a Mac before merging: it changes what Macs boot or install."
+          # pr <pin> <value> <title> <body>: <pin>.rev as <value> in the <pin>-bump pull request, on main.
+          pr() {
+            git reset -q --hard "$GITHUB_SHA"
+            git clean -fdq
+            [ "$(cat "$1.rev" 2>/dev/null)" != "$2" ] || { echo "$1.rev is the newest"; return 0; }
+            if git fetch -q origin "$1-bump" 2>/dev/null && [ "$(git show "FETCH_HEAD:$1.rev" 2>/dev/null)" = "$2" ]; then
+              echo "$1-bump already has this"; return 0
+            fi
+            echo "$2" > "$1.rev"
+            # Called in a || list, where bash -e stops at no failure: each step returns on its own.
+            git add -- "$1.rev" && git commit -qm "$3" && git push -f origin "HEAD:refs/heads/$1-bump" || return 1
+            local n
+            n="$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:$1-bump&state=open" --jq '.[0].number // empty')" || return 1
+            if [ -z "$n" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$3" -f head="$1-bump" -f base=main -f body="$4" --jq .html_url || return 1
+            else
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$n" -f title="$3" -f body="$4" --jq .html_url || return 1
+            fi
+            # Pushes and pull requests made with this token start no workflows; a dispatch does.
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref="$1-bump" || return 1
+          }
+          # tag <pin>: the tag in <pin>.rev today.
+          tag() { cut -d' ' -f1 "$1.rev" 2>/dev/null || true; }
+          failed=0
+          pr psboot "$PSBOOT" "psboot ${PSBOOT::7}" \
+            "psboot.rev to psboot's main: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot/compare/$(cut -c1-12 psboot.rev)...${PSBOOT::12}" ||
+            failed=1
+          for p in linux u-boot m1n1; do
+            case $p in linux) new=$LINUX ;; u-boot) new=$U_BOOT ;; m1n1) new=$M1N1 ;; esac
+            pr "$p" "$new" "$p ${new%% *}" \
+              "$p.rev to the newest release: https://github.com/AsahiLinux/$p/compare/$(tag "$p")...${new%% *}"$'\n\n'"$tried" ||
+              failed=1
+          done
+          pr kernel-16k "$KERNEL" "kernel-16k $(sed -n '1s/.*kernel-16k-core-\(.*\)\.rpm$/\1/p' <<<"$KERNEL")" \
+            "kernel-16k.rev to the newest kernel-16k of the @asahi/kernel copr."$'\n\n'"$tried" || failed=1
+          pr installer "$INSTALLER" "installer ${INSTALLER%% *}" \
+            "installer.rev to the Asahi installer https://cdn.asahilinux.org/installer/latest names."$'\n\n'"$tried" || failed=1
+          exit "$failed"
