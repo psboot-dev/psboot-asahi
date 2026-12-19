@@ -56,6 +56,10 @@ else
     git -C "$p" checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$p" rev-parse HEAD)" = "$rev" ] || { echo "$p is not at psboot.rev $rev" >&2 && exit 1; }
+# Where the boot command adds to psboot's command line, it gives the whole line in place of the UKI's: psboot-build's.
+c=$(sed -n 's/^const CMDLINE: &str = "\(.*\)";$/\1/p' "$p/crates/psboot-build/src/main.rs")
+[ -n "$c" ] && ! grep -o 'setenv bootargs [^;]*' "$here/u-boot.config" | grep -vqF -- "$c" ||
+    { echo "u-boot.config: a setenv bootargs without psboot-build's command line \"$c\"" >&2 && exit 1; }
 
 # m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads.
 clone m1n1 https://github.com/AsahiLinux/m1n1 "$w/m1n1" --recurse-submodules --shallow-submodules
@@ -158,7 +162,8 @@ cp -r "$w/pkg/esp" "$site/esp"
 mv "$w/esp.sums" "$site/esp/SHA256SUMS"
 (cd "$site" && sha256sum "os/$name" latest.zip update-m1n1/* > SHA256SUMS)
 sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.json"
-cp "$here/web/index.html" "$here/web/psboot-log.woff2" "$site/"
+sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/web/index.html" > "$site/index.html"
+cp "$here/web/psboot-log.woff2" "$site/"
 cp "$here/artwork/m1n1-256.png" "$site/logo.png"
 sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/install.sh" > "$site/install"
 echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"

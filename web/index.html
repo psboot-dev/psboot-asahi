@@ -129,7 +129,7 @@
     <li>
       <h3>Run the installer in macOS</h3>
       <p>Open Terminal and run:</p>
-      <pre><code><span class="p">$ </span>curl -sSfL https://asahi.psboot.dev/install | sh</code></pre>
+      <pre><code><span class="p">$ </span>curl -sSfL @REPO_BASE@/install | sh</code></pre>
       <p>This is Asahi Linux's installer with psboot as its only choice. Pick the free space (or let it shrink macOS),
         name the boot option <code>psboot</code> and pick the macOS version for its firmware. When it is done it asks
         you to shut the Mac down.</p>
@@ -173,7 +173,7 @@
   <p class="dim">Or unzip <a href="latest.zip">latest.zip</a> over psboot's ESP (the EFI
     partition the installer made for psboot, not another system's) after checking it against
     <a href="SHA256SUMS">SHA256SUMS</a>. From Linux, with that ESP mounted at <code>/mnt</code>:</p>
-  <pre><code><span class="p">$ </span>curl -sSfL -O https://asahi.psboot.dev/latest.zip -O https://asahi.psboot.dev/SHA256SUMS
+  <pre><code><span class="p">$ </span>curl -sSfL -O @REPO_BASE@/latest.zip -O @REPO_BASE@/SHA256SUMS
 <span class="p">$ </span>sha256sum --ignore-missing -c SHA256SUMS &amp;&amp; sudo unzip -o latest.zip -d /mnt</code></pre>
 
   <h2>Remove</h2>
