@@ -1,7 +1,7 @@
 # psboot-asahi
 
 [psboot](https://github.com/psboot-dev/psboot) on Apple Silicon Macs, installed from macOS with
-[Asahi Linux](https://asahilinux.org)'s installer:
+[Asahi Linux](https://asahilinux.org)'s installer at `installer.rev` (its version and sha256):
 
 ```sh
 curl -sSfL https://asahi.psboot.dev/install | sh

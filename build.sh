@@ -60,6 +60,12 @@ fi
 c=$(sed -n 's/^const CMDLINE: &str = "\(.*\)";$/\1/p' "$p/crates/psboot-build/src/main.rs")
 [ -n "$c" ] && ! grep -o 'setenv bootargs [^;]*' "$here/u-boot.config" | grep -vqF -- "$c" ||
     { echo "u-boot.config: a setenv bootargs without psboot-build's command line \"$c\"" >&2 && exit 1; }
+# The Asahi installer install runs: installer.rev's version, which it checks against the sha256 there.
+iv= is=
+[ ! -f "$here/installer.rev" ] || read -r iv is < "$here/installer.rev"
+case $iv in "" | *[!A-Za-z0-9._-]*) is= ;; esac
+case $is in *[!0-9a-f]*) is= ;; esac
+[ ${#is} = 64 ] || { echo "installer.rev: not \"<version> <sha256>\" (the bump workflow writes it)" >&2 && exit 1; }
 
 # m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads.
 clone m1n1 https://github.com/AsahiLinux/m1n1 "$w/m1n1" --recurse-submodules --shallow-submodules
@@ -165,5 +171,5 @@ sed "s/@PACKAGE@/$name/" "$here/installer_data.json" > "$site/installer_data.jso
 sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/web/index.html" > "$site/index.html"
 cp "$here/web/psboot-log.woff2" "$site/"
 cp "$here/artwork/m1n1-256.png" "$site/logo.png"
-sed "s|@REPO_BASE@|$REPO_BASE|g" "$here/install.sh" > "$site/install"
+sed -e "s|@REPO_BASE@|$REPO_BASE|g" -e "s/@INSTALLER_VERSION@/$iv/" -e "s/@INSTALLER_SHA256@/$is/" "$here/install.sh" > "$site/install"
 echo "$site/os/$name: m1n1 $(tag m1n1), U-Boot $(tag u-boot), $(tag linux) (device trees, psboot's kernel), psboot $(cut -c1-7 "$here/psboot.rev")"
