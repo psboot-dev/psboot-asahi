@@ -11,24 +11,18 @@ if true; then
         exit 1
     fi
     export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-    export VERSION_FLAG=https://cdn.asahilinux.org/installer/latest
     export INSTALLER_BASE=https://cdn.asahilinux.org/installer
     export REPO_BASE=@REPO_BASE@
     export INSTALLER_DATA=$REPO_BASE/installer_data.json
 
     TMP=$(mktemp -d -t psboot-asahi-install)
     cd "$TMP"
-    VERSION=$(curl -sSfL "$VERSION_FLAG")
-    case "$VERSION" in
-    "" | *[!A-Za-z0-9._-]*)
-        echo "Unexpected installer version from $VERSION_FLAG: $VERSION"
-        exit 1
-        ;;
-    esac
-    PKG="installer-$VERSION.tar.gz"
+    # The installer psboot was published with (installer.rev), not upstream's newest.
+    PKG=installer-@INSTALLER_VERSION@.tar.gz
     echo "Downloading $PKG and psboot's installer data..."
     curl -sSfL -o "$PKG" "$INSTALLER_BASE/$PKG"
     curl -sSfL -O "$INSTALLER_DATA"
+    echo "@INSTALLER_SHA256@  $PKG" | shasum -a 256 -c || { echo "$PKG is not the one psboot was published with"; exit 1; }
     tar xf "$PKG"
     if [ "$USER" != root ]; then
         echo "The installer runs as root: sudo may ask for your password."
