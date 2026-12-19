@@ -73,6 +73,12 @@ whether psboot's kernel takes the new table while it runs, and whether the insta
 The other way: from a bootc system installed with its own installer, `sudo bootc switch <image>` moves
 it to one of those images.
 
+An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on Fedora Asahi Remix's
+kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its
+`/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install Linux…" puts
+it there for such an image; a daily timer keeps it current. Still missing on such an image: the speakers
+(speakersafetyd, asahi-audio) and, where its Mesa has no Asahi driver, the GPU.
+
 ## Build
 
 `./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`),
@@ -81,6 +87,8 @@ it to one of those images.
 (`musl-tools`) for psboot-install, Rust with `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
 `update-m1n1/`'s files with psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io.
+`./bundle.sh <psboot> <psboot-install> <out>` makes the kernel bundle from the copr's latest kernel-16k (podman, a
+Fedora container), which the workflow pushes as `psboot-asahi-platform`.
 
 ## License
 
