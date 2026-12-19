@@ -63,6 +63,8 @@ jobs:
           ccache -z
           KEPT=kept ./build.sh site
           ccache -s
+      - name: The Asahi kernel bundle
+        run: sudo ./bundle.sh psboot psboot/target/aarch64-unknown-linux-musl/release/psboot-install bundle
       # What images, which pins a commit of this repository, takes: update-m1n1/'s files, and psboot as on the ESP
       # (psboot.efi, the plugins) for the image's psbootctl update. psboot-asahi:<sha12>, latest on main.
       - name: Push
@@ -87,6 +89,12 @@ jobs:
           for t in $tags; do
             sudo podman artifact add "$image:$t" ./*
             sudo podman artifact push "$image:$t"
+          done
+          # The kernel bundle, which psboot-install kernel takes (latest by default).
+          cd "$GITHUB_WORKSPACE/bundle"
+          for t in $tags; do
+            sudo podman artifact add "$image-platform:$t" vmlinuz bundle.img cmdline release native esp
+            sudo podman artifact push "$image-platform:$t"
           done
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"

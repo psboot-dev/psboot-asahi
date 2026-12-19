@@ -118,8 +118,13 @@ if [ -z "${PSBOOT:-}" ]; then
         bash "$p/build/hostap.sh" "$h"
         done_ "$h"
     }
-    # "Update psboot…" takes the ESP's files from where this site is published.
-    { cat "$here/install.conf"; echo "update=$REPO_BASE/esp"; } > "$w/install.conf"
+    # "Update psboot…" takes the ESP's files from where this site is published; an install of an image without an
+    # Asahi kernel, the kernel bundle (bundle.sh) CI pushes from main.
+    {
+        cat "$here/install.conf"
+        echo "update=$REPO_BASE/esp"
+        echo "kernel=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi-platform:latest"
+    } > "$w/install.conf"
     # "Install Linux…" in free space and "Remove Linux…": psboot with its install feature, and in the initramfs
     # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's
     # boot logo too, where m1n1 draws it: U-Boot gives none.
