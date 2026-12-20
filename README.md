@@ -10,7 +10,8 @@ curl -sSfL https://asahi.psboot.dev/install | sh
 It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a 1 GB FAT ESP beside it, which holds:
 
 - `m1n1/boot.bin`: Asahi's m1n1 at `m1n1.rev` (stage 2, as released), psboot's logo, the Macs' device trees
-  from the Asahi kernel at `linux.rev`, and Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines.
+  from the Asahi kernel at `linux.rev`, and Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines and
+  `bootcmd.cmd`, its boot command.
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot at `psboot.rev`, built here on the Asahi kernel at
   `linux.rev` with psboot's kernel config, `kernel.config`'s options and the kernel patches in `patches/series`;
   each says why it is needed. Its initramfs has psboot's own installer, psboot-install, with `install.conf`, and
@@ -88,7 +89,7 @@ psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboo
 `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot
 builds between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
 `update-m1n1/`'s files with psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io.
-`./bundle.sh <psboot> <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that
+`./bundle.sh <psboot-build> <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that
 `kernel-16k.rev` names by their sha256 (podman, a Fedora container), which the workflow pushes as
 `psboot-asahi-platform`. The `bump` workflow proposes the newest of each `*.rev` in its own pull request; one that
 changes what a Mac boots or installs is tried on a Mac before it is merged.

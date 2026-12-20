@@ -58,8 +58,8 @@ fi
 [ "$(git -C "$p" rev-parse HEAD)" = "$rev" ] || { echo "$p is not at psboot.rev $rev" >&2 && exit 1; }
 # Where the boot command adds to psboot's command line, it gives the whole line in place of the UKI's: psboot-build's.
 c=$(sed -n 's/^const CMDLINE: &str = "\(.*\)";$/\1/p' "$p/crates/psboot-build/src/main.rs")
-[ -n "$c" ] && ! grep -o 'setenv bootargs [^;]*' "$here/u-boot.config" | grep -vqF -- "$c" ||
-    { echo "u-boot.config: a setenv bootargs without psboot-build's command line \"$c\"" >&2 && exit 1; }
+[ -n "$c" ] && ! grep -o 'setenv bootargs [^;]*' "$here/bootcmd.cmd" | grep -vqF -- "$c" ||
+    { echo "bootcmd.cmd: a setenv bootargs without psboot-build's command line \"$c\"" >&2 && exit 1; }
 # The Asahi installer install runs: installer.rev's version, which it checks against the sha256 there.
 iv= is=
 [ ! -f "$here/installer.rev" ] || read -r iv is < "$here/installer.rev"
@@ -91,13 +91,14 @@ for s in "$w/linux/arch/arm64/boot/dts/apple"/t*.dts; do
 done
 
 # U-Boot for m1n1: Asahi's, which has the Macs' keyboards (MTP too) and finds the ESP m1n1 names (fw_dev_part),
-# apple_m1 with u-boot.config's lines, built by psboot's uefi/build.sh; gzipped: m1n1 takes an image without its size so.
+# apple_m1 with u-boot.config's lines and bootcmd.cmd as its boot command, built by psboot's uefi/build.sh; gzipped:
+# m1n1 takes an image without its size so.
 u=$KEPT/u-boot
-kept "$u" "$here/u-boot.rev" "$here/u-boot.config" "$p/uefi/build.sh" || {
+kept "$u" "$here/u-boot.rev" "$here/u-boot.config" "$here/bootcmd.cmd" "$p/uefi/build.sh" || {
     mkdir -p "$u"
     KEPT='' UBOOT_REPO=https://github.com/AsahiLinux/u-boot UBOOT_REV=$(cut -d' ' -f2 "$here/u-boot.rev") UBOOT_PATCH='' \
-        UBOOT_DEFCONFIG=apple_m1 UBOOT_CONFIG=$here/u-boot.config UBOOT_TARGET=u-boot-nodtb.bin \
-        sh "$p/uefi/build.sh" "$u/u-boot-nodtb.bin" aarch64
+        UBOOT_DEFCONFIG=apple_m1 UBOOT_CONFIG=$here/u-boot.config UBOOT_BOOTCMD=$here/bootcmd.cmd \
+        UBOOT_TARGET=u-boot-nodtb.bin sh "$p/uefi/build.sh" "$u/u-boot-nodtb.bin" aarch64
     done_ "$u"
 }
 gzip -9n < "$u/u-boot-nodtb.bin" > "$w/u-boot.bin.gz"
@@ -137,6 +138,8 @@ if [ -z "${PSBOOT:-}" ]; then
         cat "$here/install.conf"
         echo "update=$REPO_BASE/esp"
         echo "kernel=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi-platform:latest"
+        # bundle.sh's NATIVE: an install without the network knows an image with an Asahi kernel.
+        echo "native=CONFIG_DRM_ASAHI"
     } > "$w/install.conf"
     # "Install Linux…" in free space and "Remove Linux…": psboot with its install feature, and in the initramfs
     # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's

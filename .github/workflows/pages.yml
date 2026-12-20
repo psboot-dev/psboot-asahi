@@ -64,7 +64,9 @@ jobs:
           KEPT=kept ./build.sh site
           ccache -s
       - name: The Asahi kernel bundle
-        run: sudo ./bundle.sh psboot psboot/target/aarch64-unknown-linux-musl/release/psboot-install bundle
+        run: |
+          r=psboot/target/aarch64-unknown-linux-musl/release
+          sudo ./bundle.sh "$r/psboot-build" "$r/psboot-install" bundle
       # What images, which pins a commit of this repository, takes: update-m1n1/'s files, and psboot as on the ESP
       # (psboot.efi, the plugins) for the image's psbootctl update. psboot-asahi:<sha12>, latest on main.
       - name: Push
