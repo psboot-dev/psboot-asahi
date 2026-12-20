@@ -33,6 +33,8 @@ kept() {
 done_() { echo "$key" > "$1.key"; }
 # tag <name>: the tag in <name>.rev ("<tag> <commit>").
 tag() { cut -d' ' -f1 "$here/$1.rev"; }
+# rev <name>: the commit beside it.
+rev() { cut -d' ' -f2 "$here/$1.rev"; }
 # clone <name> <repository> <dir> [git clone options]...: <name>.rev's tag, checked against the commit next to it.
 # The commit is cloned and the tag fetched beside it (m1n1's version is git describe's): --branch with an annotated
 # tag warns that it is not a commit.
@@ -145,7 +147,15 @@ if [ -z "${PSBOOT:-}" ]; then
     # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's
     # boot logo too, where m1n1 draws it: U-Boot gives none.
     (cd "$p" && FEATURES=install sh build/install.sh aarch64)
+    # LICENSES names this kernel and what boot.bin holds.
+    {
+        echo "m1n1 $(tag m1n1): MIT, parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo (m1n1/boot.bin)"
+        echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple (m1n1/boot.bin)"
+        echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd (m1n1/boot.bin)"
+    } > "$w/licenses"
     FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install,logo HOSTAP=$h \
+        PSBOOT_LICENSE_KERNEL="Linux $(tag linux): GPL-2.0-only; https://github.com/AsahiLinux/linux/tree/$(rev linux) with $(tr '\n' ' ' < "$here/patches/series" | sed 's/ $//') of patches/, configured by psboot-aarch64.config with kernel.config" \
+        PSBOOT_LICENSES=$w/licenses \
         PSBOOT_INSTALLER="${CARGO_TARGET_DIR:-$p/target}/aarch64-unknown-linux-musl/release/psboot-install" \
         PSBOOT_INSTALLER_CONF=$w/install.conf PSBOOT_LOGO=$here/artwork/m1n1-256.png \
         sh "$p/build/psboot.sh" aarch64 "$k" "$w/out"
