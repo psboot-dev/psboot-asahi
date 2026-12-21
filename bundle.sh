@@ -6,6 +6,8 @@
 #        ./bundle.sh newest                                          kernel-16k.rev for the copr's newest, on stdout
 # kernel-16k.rev: sha256sum's lines for the four RPMs, whose names carry the version.
 # FEDORA=<release>   the copr's Fedora (default 45); PODMAN=<podman> (default podman)
+# The copr signs with one key, known here by its fingerprint: the host that serves the packages serves the key too.
+key=9E4DF9135D39DDFFC77B514EB2D8704E00C08EA0
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 w=$(mktemp -d)
@@ -22,14 +24,14 @@ else
 fi
 
 # Its output on stderr: stdout is newest's lines alone.
-${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -v "$w:/out" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
+${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -e KEY="$key" -v "$w:/out" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
     copr=https://download.copr.fedorainfracloud.org/results/@asahi/kernel
     cat > /etc/yum.repos.d/asahi-kernel.repo <<EOF
 [asahi-kernel]
 name=Fedora Asahi Remix kernel copr
 baseurl=$copr/fedora-\$releasever-\$basearch/
 EOF
-    dnf -y -q install cpio curl kmod >/dev/null
+    dnf -y -q install cpio curl gnupg2 kmod >/dev/null
     mkdir /tmp/rpms /out/k && cd /tmp/rpms
     if [ -n "$NEWEST" ]; then
         dnf -q download --repo asahi-kernel kernel-16k-core kernel-16k-modules-core kernel-16k-modules kernel-16k-modules-extra
@@ -45,6 +47,8 @@ EOF
     ls
     # dnf checks signatures in a transaction, not on a download: each package against the copr key, before cpio.
     curl -sSfL -o /tmp/copr.gpg "$copr/pubkey.gpg"
+    f=$(gpg --show-keys --with-colons /tmp/copr.gpg | sed -n "s/^fpr:*\([0-9A-F]*\):\$/\1/p")
+    [ "$f" = "$KEY" ] || { echo "$copr/pubkey.gpg is not the one key $KEY: $f" >&2 && exit 1; }
     rpmkeys --import /tmp/copr.gpg
     for r in *.rpm; do
         # An unsigned package passes with "digests OK" alone.
