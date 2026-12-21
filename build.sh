@@ -59,7 +59,7 @@ else
 fi
 [ "$(git -C "$p" rev-parse HEAD)" = "$rev" ] || { echo "$p is not at psboot.rev $rev" >&2 && exit 1; }
 # Where the boot command adds to psboot's command line, it gives the whole line in place of the UKI's: psboot-build's.
-c=$(sed -n 's/^const CMDLINE: &str = "\(.*\)";$/\1/p' "$p/crates/psboot-build/src/main.rs")
+c=$(sed -n 's/^const CMDLINE: &str = "\(.*\)";$/\1/p' "$p/crates/tools/psboot-build/src/main.rs")
 [ -n "$c" ] && ! grep -o 'setenv bootargs [^;]*' "$here/bootcmd.cmd" | grep -vqF -- "$c" ||
     { echo "bootcmd.cmd: a setenv bootargs without psboot-build's command line \"$c\"" >&2 && exit 1; }
 # The Asahi installer install runs: installer.rev's version, which it checks against the sha256 there.
