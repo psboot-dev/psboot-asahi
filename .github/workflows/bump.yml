@@ -10,7 +10,7 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/bump.yml, bundle.sh]
+    paths: [.github/workflows/bump.yml, .github/bump-pr.sh, bundle.sh]
 
 permissions:
   contents: read
@@ -53,9 +53,7 @@ jobs:
             echo "$1: $2"
             printf '%s<<EOF_PIN\n%s\nEOF_PIN\n' "$1" "$2" >> "$GITHUB_OUTPUT"
           }
-          refs="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot" refs/heads/main)"
-          psboot="${refs%%[[:space:]]*}"
-          [[ $psboot =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit: $psboot"; exit 1; }
+          psboot="$(bash .github/bump-pr.sh head "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot")"
           out psboot "$psboot"
           linux="$(newest https://github.com/AsahiLinux/linux 'asahi-[0-9]+\.[0-9]+(\.[0-9]+)*-[0-9]+')"
           out linux "$linux"
@@ -93,29 +91,14 @@ jobs:
           KERNEL: ${{ needs.rev.outputs.kernel_16k }}
           INSTALLER: ${{ needs.rev.outputs.installer }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           tried="Try it on a Mac before merging: it changes what Macs boot or install."
           # pr <pin> <value> <title> <body>: <pin>.rev as <value> in the <pin>-bump pull request, on main.
           pr() {
             git reset -q --hard "$GITHUB_SHA"
             git clean -fdq
             [ "$(cat "$1.rev" 2>/dev/null)" != "$2" ] || { echo "$1.rev is the newest"; return 0; }
-            if git fetch -q origin "$1-bump" 2>/dev/null && [ "$(git show "FETCH_HEAD:$1.rev" 2>/dev/null)" = "$2" ]; then
-              echo "$1-bump already has this"; return 0
-            fi
             echo "$2" > "$1.rev"
-            # Called in a || list, where bash -e stops at no failure: each step returns on its own.
-            git add -- "$1.rev" && git commit -qm "$3" && git push -f origin "HEAD:refs/heads/$1-bump" || return 1
-            local n
-            n="$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:$1-bump&state=open" --jq '.[0].number // empty')" || return 1
-            if [ -z "$n" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$3" -f head="$1-bump" -f base=main -f body="$4" --jq .html_url || return 1
-            else
-              gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$n" -f title="$3" -f body="$4" --jq .html_url || return 1
-            fi
-            # Pushes and pull requests made with this token start no workflows; a dispatch does.
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref="$1-bump" || return 1
+            bash .github/bump-pr.sh pr "$1-bump" "$3" "$4" "$1.rev" -- pages.yml
           }
           # tag <pin>: the tag in <pin>.rev today.
           tag() { cut -d' ' -f1 "$1.rev" 2>/dev/null || true; }
