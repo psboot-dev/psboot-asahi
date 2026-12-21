@@ -92,7 +92,9 @@ builds between runs. The `pages` workflow builds it on main and publishes it on 
 `./bundle.sh <psboot-build> <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that
 `kernel-16k.rev` names by their sha256 (podman, a Fedora container), which the workflow pushes as
 `psboot-asahi-platform`. The `bump` workflow proposes the newest of each `*.rev` in its own pull request; one that
-changes what a Mac boots or installs is tried on a Mac before it is merged.
+changes what a Mac boots or installs is tried on a Mac before it is merged. The `tests` workflow checks each `*.rev`
+against what it pins, and that `.github/bump-pr.sh` and `.github/changes.sh`, the same in psboot's four repositories,
+are those `.github/shared.sha256` names.
 
 ## License
 
