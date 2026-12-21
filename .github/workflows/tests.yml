@@ -1,0 +1,77 @@
+name: tests
+
+# The *.rev pins, as build.sh, bundle.sh and install read them, and the CI scripts the four psboot repositories share.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The CI scripts psboot's repositories share are the ones .github/shared.sha256 names
+        run: sha256sum --strict -c .github/shared.sha256
+      - name: psboot.rev is a commit of psboot
+        run: |
+          rev="$(cat psboot.rev)"
+          if [ "$(wc -l < psboot.rev)" != 1 ] || ! [[ $rev =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::psboot.rev is not one line with a psboot commit (40 hex digits)"
+            exit 1
+          fi
+          # As build.sh fetches it.
+          git init -q "$RUNNER_TEMP/psboot"
+          git -C "$RUNNER_TEMP/psboot" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot" "$rev" ||
+            { echo "::error::psboot has no commit $rev"; exit 1; }
+          echo "psboot $rev"
+      - name: linux.rev, u-boot.rev and m1n1.rev are "<tag> <commit>", the commit the tag names upstream
+        run: |
+          for p in linux u-boot m1n1; do
+            f="$p.rev" url="https://github.com/AsahiLinux/$p"
+            read -r tag commit rest < "$f"
+            if [ "$(wc -l < "$f")" != 1 ] || [ -n "$rest" ] || [ -z "$tag" ] || ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::$f is not one line: <tag> <commit>"
+              exit 1
+            fi
+            # On its own line: a failed ls-remote fails the step. The commit an annotated tag points at, as build.sh's
+            # clone checks.
+            refs="$(git ls-remote --tags "$url" "refs/tags/$tag" "refs/tags/$tag^{}")"
+            named="$(awk -v r="refs/tags/$tag" '$2 == r { c = $1 } $2 == r "^{}" { p = $1 } END { print (p ? p : c) }' <<<"$refs")"
+            [ "$named" = "$commit" ] || { echo "::error::$f: $url's $tag is ${named:-missing}, not $commit"; exit 1; }
+            echo "$p $tag $commit"
+          done
+      - name: kernel-16k.rev names the four kernel-16k RPMs of one version by their sha256
+        run: |
+          f=kernel-16k.rev
+          names="$(sed -n 's/^[0-9a-f]\{64\}  \(kernel-16k\(-core\|-modules\|-modules-core\|-modules-extra\)-.*\.aarch64\.rpm\)$/\1/p' "$f")"
+          versions="$(sed 's/^kernel-16k\(-core\|-modules-core\|-modules-extra\|-modules\)-\(.*\)\.aarch64\.rpm$/\2/' <<<"$names" | sort -u)"
+          if [ "$(wc -l < "$f")" != 4 ] || [ "$(sort -u <<<"$names" | wc -l)" != 4 ] || [ "$(wc -l <<<"$versions")" != 1 ]; then
+            echo "::error::$f is not sha256sum's four lines for kernel-16k-core, -modules, -modules-core and -modules-extra of one version"
+            exit 1
+          fi
+          echo "kernel-16k $versions"
+      - name: installer.rev is "<version> <sha256>" of an Asahi installer its CDN has
+        run: |
+          read -r v sha rest < installer.rev
+          if [ "$(wc -l < installer.rev)" != 1 ] || [ -n "$rest" ] || ! [[ $v =~ ^[A-Za-z0-9._-]+$ && $sha =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::installer.rev is not one line: <version> <sha256>"
+            exit 1
+          fi
+          # install checks the download against it.
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/installer.tar.gz" "https://cdn.asahilinux.org/installer/installer-$v.tar.gz"
+          [ "$(sha256sum < "$RUNNER_TEMP/installer.tar.gz" | cut -d' ' -f1)" = "$sha" ] ||
+            { echo "::error::installer-$v.tar.gz on the CDN is not $sha"; exit 1; }
+          echo "installer $v $sha"
