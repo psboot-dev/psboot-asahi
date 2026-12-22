@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: Licia <git@licia.dev>
 Subject: [PATCH] nvme: apple: Reset the ANS at shutdown for kexec
 
 A kernel started by kexec finds the ANS coprocessor as this kernel left

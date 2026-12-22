@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: Licia <git@licia.dev>
 Subject: [PATCH] iommu: apple-dart: Keep devices behind a locked DART off this kernel's tables
 
 A locked DART (the display's) keeps the boot loader's page tables, and a
