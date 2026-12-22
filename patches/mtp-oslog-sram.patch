@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: Licia <git@licia.dev>
 Subject: [PATCH] soc: apple: rtkit-helper: Put the OSLog buffer in SRAM
 
 The MTP's OSLog buffer outlives a kexec, as it outlives U-Boot's handoff.

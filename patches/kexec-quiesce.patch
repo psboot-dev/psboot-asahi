@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
+From: Licia <git@licia.dev>
 Subject: [PATCH] soc: apple: Quiesce the SMC and the RTKit helper for kexec
 
 A kernel started by kexec finds the SMC and the coprocessors behind the
