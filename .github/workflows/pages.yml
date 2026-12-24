@@ -22,6 +22,8 @@ jobs:
       contents: read
       pages: read
       packages: write
+      # The bundle's signature: cosign's, by this workflow, with no key.
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: psboot
@@ -74,7 +76,19 @@ jobs:
       - name: The Asahi kernel bundle
         run: |
           r=psboot/target/aarch64-unknown-linux-musl/release
-          sudo ./bundle.sh "$r/psboot-build" "$r/psboot-install" bundle
+          sudo IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:latest" \
+            ./bundle.sh "$r/psboot-build" "$r/psboot-install" bundle
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: github.ref == 'refs/heads/main'
+      # psboot's docs/contracts.md, "Kernel bundle"; checked as an install checks it.
+      - name: The bundle's signature
+        if: github.ref == 'refs/heads/main'
+        run: |
+          s=SHA256SUMS.sigstore.json
+          cosign sign-blob --yes --signing-config .github/signing-config.json --bundle "$RUNNER_TEMP/$s" bundle/SHA256SUMS
+          sudo install -m 0644 "$RUNNER_TEMP/$s" "bundle/$s"
+          psboot/target/aarch64-unknown-linux-musl/release/psboot-install signed bundle \
+            "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:latest" "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
       # What images, which pins a commit of this repository, takes: update-m1n1/'s files, and psboot as on the ESP
       # (psboot.efi, the plugins) for the image's psbootctl update. psboot-asahi:<sha12>, latest on main.
       - name: Push
@@ -111,7 +125,7 @@ jobs:
           push "$image" ./*
           # The kernel bundle, which psboot-install kernel takes (latest by default).
           cd "$GITHUB_WORKSPACE/bundle"
-          push "$image-platform" vmlinuz bundle.img cmdline release native esp sysext-packages.toml rpm-sysext
+          push "$image-platform" *
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
