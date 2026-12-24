@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   boot:
-    name: boot (${{ matrix.image }})
+    name: boot (${{ matrix.image }}, ${{ matrix.backend }})
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 60
     strategy:
@@ -27,6 +27,13 @@ jobs:
           - quay.io/fedora/fedora-bootc:45
           - quay.io/almalinuxorg/almalinux-bootc:10-kitten
           - ghcr.io/ublue-os/bluefin:lts
+        backend: [ostree]
+        # Not Bluefin LTS: bootc's composefs backend refuses its kernel-uki-virt, a UKI without a composefs digest.
+        include:
+          - image: quay.io/fedora/fedora-bootc:45
+            backend: composefs
+          - image: ghcr.io/psboot-dev/almalinux-gnome-bootc:10-kitten
+            backend: composefs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tools
@@ -49,6 +56,6 @@ jobs:
             sha256sum | sed 's/ .*//;s/^/sha256:/')" >> "$GITHUB_ENV"
           sudo ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
       - run: |
-          sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log
+          sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
       - if: failure()
         run: tail -n 300 boot.log

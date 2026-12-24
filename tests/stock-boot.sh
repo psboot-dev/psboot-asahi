@@ -2,14 +2,15 @@
 # A stock bootc image on a Mac's kernel bundle: psboot-install puts it in the free space of a disk laid out as a
 # Mac's, rpm-sysext makes the layer of the bundle's packages file over it, psboot boots it there in QEMU (emulated) on
 # the bundle's kernel, and the system says what it came up with.
-# Usage: sudo tests/stock-boot.sh <psboot's artifact's files> <bundle> <install.conf> <runtime: ...@sha256:...> <image> <log>
+# Usage: sudo tests/stock-boot.sh <psboot's artifact's files> <bundle> <install.conf> <runtime: ...@sha256:...> <image> <log> [ostree|composefs]
 set -euo pipefail
 PSBOOT=$(realpath "$1") BUNDLE=$(realpath "$2") CONF=$(realpath "$3") RUNTIME=$4 IMAGE=$5
-LOG=$(realpath "$6")
+LOG=$(realpath "$6") BACKEND=${7:-ostree}
 W=$(mktemp -d)
 LOOP=
 cleanup() {
     set +e
+    mountpoint -q "$W/e" && umount "$W/e"
     mountpoint -q "$W/m" && umount "$W/m"
     [ -z "$LOOP" ] || losetup -d "$LOOP"
     [ ! -s "$W/pid" ] || kill "$(cat "$W/pid")" 2>/dev/null
@@ -39,13 +40,21 @@ sync
 { cat "$CONF"; echo kernel=ghcr.io/psboot-dev/psboot-asahi-platform:latest; echo "native=$(cat "$BUNDLE/native")"; } >"$W/install.conf"
 net=$(awk '$2 == "00000000" { print $1; exit }' /proc/net/route)
 printf '%s\n' "image=$IMAGE" target=free "drive=${LOOP#/dev/}" "drive_size=$(blockdev --getsize64 "$LOOP")" size_gib=28 \
-    label=stock filesystem=ext4 backend=ostree "runtime=$RUNTIME" >"$W/settings"
+    label=stock filesystem=ext4 "backend=$BACKEND" "runtime=$RUNTIME" >"$W/settings"
+# composefs keeps its boot files on the ESP psboot was started from.
+[ "$BACKEND" = ostree ] || echo "esp=${LOOP}p1" >>"$W/settings"
 "$PSBOOT/psboot-install-aarch64" --config "$W/install.conf" auto LABEL=stock --settings "$W/settings" --net "$net" </dev/null
 udevadm settle || sleep 1
 sfdisk --dump "$LOOP"
 
 mount "${LOOP}p2" "$W/m"
-var=$(echo "$W"/m/ostree/deploy/*/var)
+if [ "$BACKEND" = ostree ]; then
+    var=$(echo "$W"/m/ostree/deploy/*/var) entries=$W/m/boot/loader/entries
+else
+    mkdir "$W/e"
+    mount "${LOOP}p1" "$W/e"
+    var=$W/m/state/os/default/var entries=$W/e/loader/entries
+fi
 kernel=$var/lib/psboot/kernel
 ls -l "$kernel"
 # This tree's bundle in place of the one installed, and after its archive the test's unit among its run files.
@@ -58,10 +67,11 @@ ln -s ../stock-boot.service "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi
 (cd "$W/t" && find . -mindepth 1 | cpio -o -H newc -R 0:0 --quiet) | zstd -q >>"$kernel/bundle.img"
 # As psboot-install has it done, before the first boot.
 "$BUNDLE/rpm-sysext" offline "$W/m" --platform "$BUNDLE/sysext-packages.toml"
-for e in "$W"/m/boot/loader/entries/*.conf; do
+for e in "$entries"/*.conf; do
     sed -i 's/^options .*/& console=ttyAMA0/' "$e"
     cat "$e"
 done
+[ "$BACKEND" = ostree ] || umount "$W/e"
 umount "$W/m"
 losetup -d "$LOOP"
 LOOP=
