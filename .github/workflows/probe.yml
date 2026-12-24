@@ -1,0 +1,23 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-wyfxys-probe]
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - quay.io/fedora/fedora-bootc:45
+          - quay.io/fedora-remix-atomic-desktops-preview/gnome:45
+          - quay.io/almalinuxorg/almalinux-bootc:10
+          - quay.io/almalinuxorg/almalinux-bootc:10-kitten
+          - quay.io/almalinuxorg/atomic-desktop-gnome:latest
+          - quay.io/centos-bootc/centos-bootc:stream10
+          - ghcr.io/ublue-os/bluefin:lts
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo podman run --rm --security-opt label=disable -v "$PWD/probe:/p:ro" ${{ matrix.image }} bash /p/in.sh 2>&1
