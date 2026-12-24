@@ -101,7 +101,7 @@ jobs:
           push "$image" ./*
           # The kernel bundle, which psboot-install kernel takes (latest by default).
           cd "$GITHUB_WORKSPACE/bundle"
-          push "$image-platform" vmlinuz bundle.img cmdline release native esp
+          push "$image-platform" vmlinuz bundle.img cmdline release native esp sysext-packages.toml rpm-sysext
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

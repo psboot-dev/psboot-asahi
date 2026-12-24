@@ -1,0 +1,48 @@
+# What Apple Silicon Macs need besides the kernel, from the base's repositories and, on EL, EPEL and the Hyperscale
+# SIG's copr. Not here: update-m1n1 and dracut-asahi (psboot's boot.bin and bundle do their work) and the platform
+# metapackages (they want their distribution's kernel-16k).
+
+[[set]]
+when = { arch = "aarch64", family = "fedora" }
+packages = ["speakersafetyd"]
+optional = ["asahi-battery", "tiny-dfr"]
+enable = ["speakersafetyd.service"]
+
+[[set]]
+when = { arch = "aarch64", family = "el", version = "10" }
+repos = ["epel", "hyperscale-asahi"]
+packages = ["speakersafetyd"]
+optional = ["asahi-battery", "tiny-dfr"]
+enable = ["speakersafetyd.service"]
+
+# The server images have no Wi-Fi.
+[[set]]
+when = { arch = "aarch64", installed = ["NetworkManager"] }
+optional = ["NetworkManager-wifi", "wireless-regdb"]
+
+# Only next to a sound server: without one they would bring it.
+[[set]]
+when = { arch = "aarch64", family = "fedora", installed = ["pipewire"] }
+packages = ["alsa-ucm-asahi", "asahi-audio"]
+
+[[set]]
+when = { arch = "aarch64", family = "el", version = "10", installed = ["pipewire"] }
+repos = ["epel"]
+packages = ["alsa-ucm-asahi", "asahi-audio"]
+
+# EL's Mesa has no driver for the GPU.
+[[set]]
+when = { arch = "aarch64", family = "el", version = "10", installed = ["mesa-dri-drivers"] }
+repos = ["hyperscale-asahi"]
+replace = ["mesa-*"]
+expect = ["/usr/lib64/dri/asahi_dri.so"]
+
+[repo.epel]
+metalink = "https://mirrors.fedoraproject.org/metalink?repo=epel-$releasever${stream:+s}&arch=$basearch"
+gpgkey = "https://dl.fedoraproject.org/pub/epel/RPM-GPG-KEY-EPEL-10"
+
+[repo.hyperscale-asahi]
+baseurl = "https://download.copr.fedorainfracloud.org/results/@centoshyperscale/asahi/epel-10-$basearch/"
+gpgkey = "https://download.copr.fedorainfracloud.org/results/@centoshyperscale/asahi/pubkey.gpg"
+includepkgs = "asahi-battery asahi-scripts mesa-dri-drivers mesa-filesystem mesa-libEGL* mesa-libGL* mesa-libgbm* mesa-vulkan-drivers"
+priority = "50"
