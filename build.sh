@@ -172,7 +172,6 @@ if [ -z "${PSBOOT:-}" ]; then
     # "Update psboot" takes the ESP's files from where this site is published; an install of an image without an
     # Asahi kernel, the kernel bundle (bundle.sh) CI pushes from main.
     {
-        cat "$here/install.conf"
         echo "update=$REPO_BASE/esp"
         bundle=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi-platform
         echo "kernel=$bundle:latest"
@@ -184,8 +183,8 @@ if [ -z "${PSBOOT:-}" ]; then
         echo "native=CONFIG_DRM_ASAHI"
     } > "$w/install.conf"
     # "Install from bootc" in free space and "Partition": psboot with its install feature, and in the initramfs
-    # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's
-    # boot logo too, where m1n1 draws it: U-Boot gives none.
+    # psboot-install with install.conf, and https, by which "Update psboot" downloads. m1n1's logo is psboot's boot
+    # logo too, where m1n1 draws it: U-Boot gives none.
     (cd "$p" && PSBOOT_FEATURES=install sh build/install.sh aarch64)
     # LICENSES names this kernel and what boot.bin holds.
     sed 's|$| (m1n1/boot.bin)|' "$w/boot.licenses" > "$w/licenses"
