@@ -112,8 +112,9 @@ system's `/run`. The workflow pushes it as `psboot-asahi-platform`, with the pac
 `sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh` (the
 `stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
 newest of each `*.rev` in its own pull request; one that changes what a Mac boots or installs is tried on a Mac before
-it is merged. The `tests` workflow checks each `*.rev` against what it pins, and that `.github/bump-pr.sh` and
-`.github/changes.sh`, the same in psboot's four repositories, are those `.github/shared.sha256` names.
+it is merged, as its text says. The `tests` workflow checks each `*.rev` against what it pins, and that
+`.github/bump-pr.sh` and `.github/changes.sh`, the same in psboot's four repositories, are those
+`.github/shared.sha256` names.
 
 ## License
 

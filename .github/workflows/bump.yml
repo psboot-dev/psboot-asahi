@@ -99,6 +99,11 @@ jobs:
           INSTALLER: ${{ needs.rev.outputs.installer }}
         run: |
           tried="Try it on a Mac before merging: it changes what Macs boot or install."
+          boot="$tried"' Unzip `latest.zip` from the `site` artifact of the pages run on this branch over the ESP (README), then restart.'
+          kernel="$tried"' On a system that runs on the kernel bundle, after the pages run on this branch, then restart:'
+          kernel+=$'\n\n```sh\n'"sudo PSBOOT_KERNEL_BUNDLE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:<first 12 digits of the commit here> /run/psboot-kernel/update kernel"$'\n```\n\n'
+          kernel+='The daily update stays at that tag; the same command with `:latest` goes back.'
+          install="$tried"' In macOS, run `sh install` with the `install` from the `site` artifact of the pages run on this branch: a full install.'
           # pr <pin> <value> <title> <body>: <pin>.rev as <value> in the <pin>-bump pull request, on main.
           pr() {
             git reset -q --hard "$GITHUB_SHA"
@@ -116,14 +121,14 @@ jobs:
           for p in linux u-boot m1n1; do
             case $p in linux) new=$LINUX ;; u-boot) new=$U_BOOT ;; m1n1) new=$M1N1 ;; esac
             pr "$p" "$new" "$p ${new%% *}" \
-              "$p.rev to the newest release: https://github.com/AsahiLinux/$p/compare/$(tag "$p")...${new%% *}"$'\n\n'"$tried" ||
+              "$p.rev to the newest release: https://github.com/AsahiLinux/$p/compare/$(tag "$p")...${new%% *}"$'\n\n'"$boot" ||
               failed=1
           done
           pr kernel-16k "$KERNEL" "kernel-16k $(sed -n '1s/.*kernel-16k-core-\(.*\)\.rpm$/\1/p' <<<"$KERNEL")" \
-            "kernel-16k.rev to the newest kernel-16k of the @asahi/kernel copr."$'\n\n'"$tried" || failed=1
+            "kernel-16k.rev to the newest kernel-16k of the @asahi/kernel copr."$'\n\n'"$kernel" || failed=1
           pr rpm-sysext "$RPM_SYSEXT" "rpm-sysext ${RPM_SYSEXT%% *}" \
             "rpm-sysext.rev to the newest release: https://github.com/eseiker/rpm-sysext/compare/$(tag rpm-sysext)...${RPM_SYSEXT%% *}"$'\n\n'"$tried" ||
             failed=1
           pr installer "$INSTALLER" "installer ${INSTALLER%% *}" \
-            "installer.rev to the Asahi installer https://cdn.asahilinux.org/installer/latest names."$'\n\n'"$tried" || failed=1
+            "installer.rev to the Asahi installer https://cdn.asahilinux.org/installer/latest names."$'\n\n'"$install" || failed=1
           exit "$failed"
