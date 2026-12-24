@@ -1,0 +1,103 @@
+#!/bin/bash
+# A stock bootc image on a Mac's kernel bundle: psboot-install puts it in the free space of a disk laid out as a
+# Mac's, rpm-sysext makes the layer of the bundle's packages file over it, psboot boots it there in QEMU (emulated) on
+# the bundle's kernel, and the system says what it came up with.
+# Usage: sudo tests/stock-boot.sh <psboot's artifact's files> <bundle> <install.conf> <runtime: ...@sha256:...> <image> <log>
+set -euo pipefail
+PSBOOT=$(realpath "$1") BUNDLE=$(realpath "$2") CONF=$(realpath "$3") RUNTIME=$4 IMAGE=$5
+LOG=$(realpath "$6")
+W=$(mktemp -d)
+LOOP=
+cleanup() {
+    set +e
+    mountpoint -q "$W/m" && umount "$W/m"
+    [ -z "$LOOP" ] || losetup -d "$LOOP"
+    [ ! -s "$W/pid" ] || kill "$(cat "$W/pid")" 2>/dev/null
+    rm -rf "$W"
+}
+trap cleanup EXIT
+mkdir "$W/m"
+
+# 512-byte sectors, as QEMU's disk has them. The ESP as the Asahi installer leaves it, with psboot for QEMU's firmware.
+truncate -s 32G "$W/disk.img"
+LOOP=$(losetup -P --show -f "$W/disk.img")
+sfdisk --quiet "$LOOP" <<PARTS
+label: gpt
+start=2048, size=1G, type=uefi, name="EFI - PSBOOT"
+PARTS
+partx -u "$LOOP"
+udevadm settle || sleep 1
+mkfs.vfat -F 32 -n PSBOOT "${LOOP}p1" >/dev/null
+mkdir -p "$W/esp/EFI/BOOT" "$W/esp/vendorfw" "$W/fw/vendorfw"
+cp "$PSBOOT/psboot-aarch64.efi" "$W/esp/EFI/BOOT/BOOTAA64.EFI"
+echo firmware >"$W/fw/vendorfw/psboot-test.fw"
+(cd "$W/fw" && find vendorfw | cpio -o -H newc -R 0:0 --quiet) >"$W/esp/vendorfw/firmware.cpio"
+mcopy -s -i "${LOOP}p1" "$W"/esp/* ::/
+sync
+
+# As build.sh writes it for the Macs.
+{ cat "$CONF"; echo kernel=ghcr.io/psboot-dev/psboot-asahi-platform:latest; echo "native=$(cat "$BUNDLE/native")"; } >"$W/install.conf"
+net=$(awk '$2 == "00000000" { print $1; exit }' /proc/net/route)
+printf '%s\n' "image=$IMAGE" target=free "drive=${LOOP#/dev/}" "drive_size=$(blockdev --getsize64 "$LOOP")" size_gib=28 \
+    label=stock filesystem=ext4 backend=ostree "runtime=$RUNTIME" >"$W/settings"
+"$PSBOOT/psboot-install-aarch64" --config "$W/install.conf" auto LABEL=stock --settings "$W/settings" --net "$net" </dev/null
+udevadm settle || sleep 1
+sfdisk --dump "$LOOP"
+
+mount "${LOOP}p2" "$W/m"
+var=$(echo "$W"/m/ostree/deploy/*/var)
+kernel=$var/lib/psboot/kernel
+ls -l "$kernel"
+# This tree's bundle in place of the one installed, and after its archive the test's unit among its run files.
+cp "$BUNDLE"/* "$kernel/"
+mkdir -p "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi-user.target.wants"
+cp "$(dirname "$0")/stock-boot-inside.sh" "$W/t/usr/lib/psboot-kernel/run/stock-boot.sh"
+printf '%s\n' '[Unit]' After=multi-user.target '[Service]' Type=oneshot 'ExecStart=/bin/bash /run/stock-boot.sh' \
+    >"$W/t/usr/lib/psboot-kernel/run/systemd/system/stock-boot.service"
+ln -s ../stock-boot.service "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi-user.target.wants/"
+(cd "$W/t" && find . -mindepth 1 | cpio -o -H newc -R 0:0 --quiet) | zstd -q >>"$kernel/bundle.img"
+# As psboot-install has it done, before the first boot.
+"$BUNDLE/rpm-sysext" offline "$W/m" --platform "$BUNDLE/sysext-packages.toml"
+for e in "$W"/m/boot/loader/entries/*.conf; do
+    sed -i 's/^options .*/& console=ttyAMA0/' "$e"
+    cat "$e"
+done
+umount "$W/m"
+losetup -d "$LOOP"
+LOOP=
+
+cp /usr/share/AAVMF/AAVMF_VARS.fd "$W/vars.fd"
+# 16K pages need a CPU with them; AAVMF hangs on an emulated -cpu max.
+start=$SECONDS
+qemu-system-aarch64 -M virt -cpu cortex-a76 -accel tcg,thread=multi -smp 4 -m 6144 -no-reboot -display none \
+    -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd \
+    -drive "if=pflash,format=raw,unit=1,file=$W/vars.fd" -drive "file=$W/disk.img,format=raw,if=virtio" \
+    -device ramfb -device virtio-rng-pci -nic user,model=virtio-net-pci -serial "file:$W/serial" -pidfile "$W/pid" -daemonize
+while kill -0 "$(cat "$W/pid" 2>/dev/null)" 2>/dev/null; do
+    [ $((SECONDS - start)) -lt "${TIMEOUT:-1800}" ] || { echo "no power-off"; kill "$(cat "$W/pid")"; break; }
+    sleep 2
+done
+echo "=== booted and off again: $((SECONDS - start)) s"
+tr -d '\r' <"$W/serial" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' >"$LOG"
+sed -n "s/.*STOCK //p" "$LOG" | tee "$W/said"
+
+bad=
+check() { # <pattern> <what is wrong without it>
+    grep -aqE "^$1" "$W/said" || { echo "::error::$IMAGE: $2"; bad=1; }
+}
+check "uname $(sed 's/[.+]/\\&/g' "$BUNDLE/release")$" "not on the bundle's kernel"
+check "modules .*psboot-kernel/modules.* insmod " "/usr/lib/modules is not the bundle's with the layer"
+check "esp file" "the ESP's firmware is not there"
+check "fairydust disabled" "asahi-fairydust.service is not known, or on"
+check "fairydust module .*modules_object_t" "fairydust's module is not there as a module"
+check "fairydust loads" "fairydust's module does not load"
+check "package speakersafetyd-" "no speakersafetyd in the layer"
+check "package asahi-battery-" "no asahi-battery in the layer"
+check "speakersafetyd enabled" "speakersafetyd is not enabled"
+check "done" "did not get to the end"
+# Without a Mac's speakers speakersafetyd can only fail. Bluefin's ldconfig may not read its own image loaders.
+# Until psboot.rev has psboot#191 and #196: bootloader-update without GRUB, random-seed in a /var/lib without a label.
+! grep -aE "^(avc|failed) " "$W/said" |
+    grep -vE 'speakersafetyd|libexec/glycin-loaders|bootloader-update|comm="systemd-random-"' ||
+    { echo "::error::$IMAGE: failed units or denials"; bad=1; }
+[ -z "$bad" ]

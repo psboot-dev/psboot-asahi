@@ -1,0 +1,54 @@
+name: stock
+
+# Stock bootc images on the kernel bundle, in QEMU: arm64 runners have no KVM, so emulated, 15 to 30 minutes each.
+
+on:
+  pull_request:
+    paths: [bundle.sh, kernel-16k.rev, psboot.rev, rpm-sysext.rev, "fairydust/**", "platform/**", "tests/stock-boot*", .github/workflows/stock.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: stock-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  boot:
+    name: boot (${{ matrix.image }})
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - quay.io/fedora/fedora-bootc:45
+          - quay.io/almalinuxorg/almalinux-bootc:10-kitten
+          - ghcr.io/ublue-os/bluefin:lts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 dosfstools mtools cpio zstd podman skopeo >/dev/null
+      - name: psboot at psboot.rev, the installer's runtime and the kernel bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          i="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          p="$i/psboot:$(cut -c1-12 psboot.rev)"
+          sudo podman artifact pull -q "$p"
+          mkdir psboot
+          sudo podman artifact extract "$p" psboot
+          # An artifact's files keep no mode.
+          sudo chmod -R a+rx psboot
+          echo "RUNTIME=$i/psboot-install-runtime@$(sudo skopeo inspect --raw "docker://$i/psboot-install-runtime:latest" |
+            sha256sum | sed 's/ .*//;s/^/sha256:/')" >> "$GITHUB_ENV"
+          sudo ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
+      - run: |
+          sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log
+      - if: failure()
+        run: tail -n 300 boot.log
