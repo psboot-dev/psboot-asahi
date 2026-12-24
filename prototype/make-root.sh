@@ -11,7 +11,7 @@ export PATH LC_ALL=C.UTF-8
 began=$SECONDS
 phase() { echo "PROTO phase $1 $((SECONDS - began))s"; began=$SECONDS; }
 keyring() { # <a keyring's name>: where the runtime has it
-    find /usr/share/keyrings /usr/share/distribution-gpg-keys /etc/apt/trusted.gpg.d -name "$1.*" 2>/dev/null | sort | head -1
+    find -L /usr/share/keyrings /usr/share/distribution-gpg-keys /etc/apt/trusted.gpg.d -name "$1.*" 2>/dev/null | sort | head -1
 }
 
 dnf_() { # <repositories' directory> <release> <root> <more>
@@ -32,10 +32,8 @@ if [ "$1" = negative ]; then
         sed "s|^gpgkey=.*|gpgkey=file://$other|" "$CONF/repos/$2/$2.repo" > "$CONF/repos/neg.repo"
         mkdir -p "$CONF/repos/neg" && mv "$CONF/repos/neg.repo" "$CONF/repos/neg/"
         dnf_ neg "$rel" "$d/r" --setopt=install_weak_deps=False install basesystem ;;
-    debian) mmdebstrap --mode=root --variant=extract --architectures=amd64 --keyring="$(keyring ubuntu-archive-keyring)" \
-        trixie "$d/r" "deb [signed-by=$(keyring ubuntu-archive-keyring)] http://deb.debian.org/debian trixie main" ;;
-    ubuntu) mmdebstrap --mode=root --variant=extract --architectures=amd64 --keyring="$(keyring debian-archive-keyring)" \
-        resolute "$d/r" "deb [signed-by=$(keyring debian-archive-keyring)] http://archive.ubuntu.com/ubuntu resolute main" ;;
+    debian) debootstrap --variant=minbase --arch=amd64 --keyring="$(keyring ubuntu-archive-keyring)" trixie "$d/r" http://deb.debian.org/debian sid ;;
+    ubuntu) debootstrap --variant=minbase --arch=amd64 --keyring="$(keyring debian-archive-keyring)" resolute "$d/r" http://archive.ubuntu.com/ubuntu gutsy ;;
     arch)
         chmod 700 "$d/gpg"
         pacman-key --gpgdir "$d/gpg" --init
@@ -166,11 +164,38 @@ deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.u
     [ "$KIND" = minimal ] || { include="$include,task-gnome-desktop" recommends=true; }
     want="/usr/share/keyrings/$NAME-archive-keyring.gpg"
     [ -e "$want" ] || { echo "PROTO note $want is not in the runtime; $k in its place"; cp "$k" "$want"; }
+    if [ "${TOOL:-}" = mmdebstrap ]; then
     # shellcheck disable=SC2016 # mmdebstrap's shell expands it
     TMPDIR=/tmp mmdebstrap --mode=root --variant=important --architectures=amd64 --format=directory --skip=check/empty \
         --dpkgopt=force-unsafe-io --aptopt='Acquire::Retries "5"' --aptopt="Apt::Install-Recommends \"$recommends\"" \
         --essential-hook='bash -eu /tmp/before.sh "$1"' --include="$include" --skip=cleanup/apt/cache --verbose \
         "$suite" "$T" "$sources" > $log 2>&1 || rc=$?
+    else
+        # Only the essential part by the runtime's program; the rest by the root's own apt.
+        before_deb "$T"
+        script=
+        [ -e "/usr/share/debootstrap/scripts/$suite" ] || { script=gutsy; echo "PROTO note debootstrap does not know $suite"; }
+        [ -z "$script" ] || [ "$NAME" = ubuntu ] || script=sid
+        mirror="$(sed -n '1s/.*\(http[^ ]*\) .*/\1/p' <<<"$sources")"
+        TMPDIR=/tmp debootstrap --arch=amd64 --keyring="$k" "$suite" "$T" "$mirror" $script > $log 2>&1 || rc=$?
+        if [ $rc != 0 ]; then
+            tail -n 30 "$T/debootstrap/debootstrap.log" >> $log
+        else
+            phase debootstrap
+            for m in proc sys dev run; do umount -R -l "$T/$m" 2>/dev/null || :; done
+            mounts
+            echo "$sources" > "$T/etc/apt/sources.list"
+            rm -f "$T"/etc/apt/sources.list.d/*
+            printf '#!/bin/sh\nexit 101\n' > "$T/usr/sbin/policy-rc.d"
+            chmod +x "$T/usr/sbin/policy-rc.d"
+            echo force-unsafe-io > "$T/etc/dpkg/dpkg.cfg.d/psboot-install"
+            rm -f "$T/etc/resolv.conf" && cp /etc/resolv.conf "$T/etc/resolv.conf"
+            apt_() { chroot "$T" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive \
+                apt-get -qy -o Acquire::Retries=5 -o "APT::Install-Recommends=$recommends" -o APT::Keep-Downloaded-Packages=true "$@"; }
+            { apt_ update && apt_ full-upgrade && apt_ install ${include//,/ }; } >> $log 2>&1 || rc=$?
+            rm -f "$T/usr/sbin/policy-rc.d" "$T/etc/dpkg/dpkg.cfg.d/psboot-install"
+        fi
+    fi
     cache="$T/var/cache/apt/archives"
     ;;
 arch)

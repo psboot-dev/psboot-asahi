@@ -2,11 +2,19 @@
 FROM quay.io/fedora/fedora-minimal:45
 RUN dnf -y install --setopt=install_weak_deps=False bootc selinux-policy-targeted \
         btrfs-progs xfsprogs e2fsprogs dosfstools util-linux /usr/bin/bootctl && dnf clean all
-RUN for p in mmdebstrap apt dpkg debian-keyring ubu-keyring pacman archlinux-keyring arch-install-scripts \
+RUN for p in mmdebstrap debootstrap apt dpkg debian-keyring ubu-keyring pacman archlinux-keyring arch-install-scripts \
         distribution-gpg-keys policycoreutils gnupg2 /usr/bin/gpgv sequoia-sqv zstd xz tar perl-interpreter; do \
         dnf -y install --setopt=install_weak_deps=False "$p" > /tmp/o 2>&1 || { echo "MISSING $p"; tail -5 /tmp/o; echo "$p" >> /missing; }; \
     done; rm -f /tmp/o; touch /missing; \
     dnf clean all && rm -rf /var/cache/* /var/log/* /usr/share/doc /usr/share/man /usr/share/locale
+# Fedora has no mmdebstrap: Debian's own package of it, one Perl file, fetched by apt with Debian's keys.
+RUN mkdir -p /tmp/a/etc /tmp/a/state/lists/partial /tmp/a/cache/archives/partial && cd /tmp/a && touch state/status && \
+    echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main' > etc/sources.list && \
+    printf '%s\n' 'APT::Architecture "amd64";' 'APT::Sandbox::User "root";' 'Dir::Etc::sourcelist "/tmp/a/etc/sources.list";' \
+        'Dir::Etc::sourceparts "-";' 'Dir::State "/tmp/a/state";' 'Dir::State::status "/tmp/a/state/status";' 'Dir::Cache "/tmp/a/cache";' > etc/apt.conf && \
+    export APT_CONFIG=/tmp/a/etc/apt.conf && apt-get update && apt-get download mmdebstrap && \
+    ls -l /tmp/a/*.deb && dpkg-deb -x /tmp/a/mmdebstrap_*.deb /tmp/a/x && install -m 755 /tmp/a/x/usr/bin/mmdebstrap /usr/bin/mmdebstrap && \
+    mmdebstrap --version; rm -rf /tmp/a
 # A container image's own limits, which dnf --installroot would put on the target: no docs, one language.
 RUN cat /etc/dnf/dnf.conf /etc/rpm/macros* 2>/dev/null; rm -f /etc/rpm/macros.image-language-conf; sed -i '/^tsflags=/d' /etc/dnf/dnf.conf
 COPY repos /etc/psboot-install/repos

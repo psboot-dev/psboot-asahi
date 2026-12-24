@@ -18,8 +18,8 @@ podman pull -q quay.io/fedora/fedora-bootc:44 &
 podman build --no-cache -t localhost/runtime "$HERE" 2>&1 | grep -v '^\(Getting\|Copying\|Writing\)'
 r() { podman run --rm localhost/runtime "$@"; }
 echo "PROTO missing: $(r cat /missing | tr '\n' ' ')"
-r rpm -q bootc mmdebstrap apt dpkg debian-keyring ubu-keyring pacman archlinux-keyring arch-install-scripts distribution-gpg-keys policycoreutils dnf5 rpm xfsprogs e2fsprogs btrfs-progs || :
-r sh -c 'rpm -qa --qf "%{SIZE} %{NAME}\n" | sort -rn | head -40; ls -l /usr/share/keyrings /usr/share/pacman/keyrings /etc/pki/rpm-gpg /usr/share/distribution-gpg-keys/alma; dpkg --print-architecture; command -v setfiles gpgv sqv systemd-firstboot pacstrap; cat /etc/dnf/dnf.conf; du -sm /usr'
+r rpm -q bootc debootstrap apt dpkg debian-keyring ubu-keyring pacman archlinux-keyring arch-install-scripts distribution-gpg-keys policycoreutils dnf5 rpm xfsprogs e2fsprogs btrfs-progs || :
+r sh -c 'rpm -qa --qf "%{SIZE} %{NAME}\n" | sort -rn | head -40; ls -l /usr/share/keyrings /usr/share/pacman/keyrings /etc/pki/rpm-gpg /usr/share/distribution-gpg-keys/alma; dpkg --print-architecture; command -v setfiles gpgv sqv systemd-firstboot pacstrap; grep -h gpgkey /etc/yum.repos.d/* | sort -u; ls -ld /etc/pki/rpm-gpg; ls -l /usr/share/distribution-gpg-keys/fedora | tail -8; ls /usr/share/debootstrap/scripts | tr "\n" " "; mmdebstrap --version; du -sm /usr'
 id="$(podman create localhost/runtime)"
 podman export "$id" > /var/tmp/runtime.tar
 time zstd -q -T0 -19 -f -o runtime.tar.zst /var/tmp/runtime.tar

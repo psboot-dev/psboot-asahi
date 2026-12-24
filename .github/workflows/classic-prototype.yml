@@ -30,7 +30,7 @@ jobs:
           retention-days: 3
   root:
     needs: prepare
-    name: ${{ matrix.name }} ${{ matrix.kind }}
+    name: ${{ matrix.name }} ${{ matrix.kind }} ${{ matrix.tool }}
     runs-on: ubuntu-26.04
     timeout-minutes: 25
     strategy:
@@ -39,6 +39,7 @@ jobs:
         include:
           - { name: fedora, kind: minimal }
           - { name: debian, kind: minimal }
+          - { name: debian, kind: minimal, tool: mmdebstrap }
           - { name: ubuntu, kind: minimal }
           - { name: arch, kind: minimal }
           - { name: almalinux, kind: minimal }
@@ -55,4 +56,4 @@ jobs:
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf zstd cpio btrfs-progs xfsprogs imagemagick > /dev/null
           sudo chmod 666 /dev/kvm
           df -h / /mnt | cat; free -m
-      - run: sudo bash prototype/run.sh ${{ matrix.name }} ${{ matrix.kind }} work/in work/out
+      - run: sudo TOOL=${{ matrix.tool }} bash prototype/run.sh ${{ matrix.name }} ${{ matrix.kind }} work/in work/out
