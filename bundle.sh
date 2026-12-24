@@ -92,10 +92,13 @@ for o in ARCH_APPLE=y ARM64_16K_PAGES=y KEXEC_FILE=y DRM_ASAHI NVME_APPLE APPLE_
 done
 [ -s "$w/modules/$v/modules.dep" ] || { echo "kernel-16k $v: no modules.dep" >&2 && exit 1; }
 
-NATIVE=CONFIG_DRM_ASAHI ESP=vendorfw/firmware.cpio RUN=$here/platform/run UPDATER=$installer \
-    "$build" bundle "$w/modules" "$out"
-cp "$here/platform/run/sysext-packages.d/50-psboot-asahi.toml" "$out/sysext-packages.toml"
+# Beside the kernel, by these names, in the bundle's list of files.
+mkdir "$w/files"
+cp "$here/platform/run/sysext-packages.d/50-psboot-asahi.toml" "$w/files/sysext-packages.toml"
 read -r tag sha < "$here/rpm-sysext.rev"
-curl -sSfL --retry 3 -o "$out/rpm-sysext" "https://github.com/eseiker/rpm-sysext/releases/download/$tag/rpm-sysext-aarch64"
-echo "$sha  $out/rpm-sysext" | sha256sum --quiet -c
+curl -sSfL --retry 3 -o "$w/files/rpm-sysext" "https://github.com/eseiker/rpm-sysext/releases/download/$tag/rpm-sysext-aarch64"
+echo "$sha  $w/files/rpm-sysext" | sha256sum --quiet -c
+
+NATIVE=CONFIG_DRM_ASAHI ESP=vendorfw/firmware.cpio RUN=$here/platform/run UPDATER=$installer \
+    FILES="$w/files/sysext-packages.toml $w/files/rpm-sysext" "$build" bundle "$w/modules" "$out"
 chmod 0755 "$out/rpm-sysext"
