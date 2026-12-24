@@ -7,7 +7,7 @@ it. When a kexec is in progress, reset it at shutdown, as U-Boot does at
 its handoff.
 ---
 diff --git a/drivers/nvme/host/apple.c b/drivers/nvme/host/apple.c
-index a0f82bc11..935126a67 100644
+index a0f82bc11..2214965bf 100644
 --- a/drivers/nvme/host/apple.c
 +++ b/drivers/nvme/host/apple.c
 @@ -30,6 +30,7 @@
@@ -23,7 +23,7 @@ index a0f82bc11..935126a67 100644
  		writel(0, anv->mmio_coproc + APPLE_ANS_COPROC_CPU_CONTROL);
  	}
 +
-+	/* psboot: reset the ANS as U-Boot does at its handoff, for the kernel started by kexec. */
++	/* Reset the ANS as U-Boot does at its handoff, for a kernel started by kexec. */
 +	if (kexec_is_in_progress()) {
 +		reset_control_assert(anv->reset);
 +		reset_control_deassert(anv->reset);

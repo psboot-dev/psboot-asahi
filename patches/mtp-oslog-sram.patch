@@ -7,6 +7,7 @@ Like U-Boot's helper, take it from the top of the SRAM, which the next
 kernel maps again, not from DRAM behind this kernel's DART.
 ---
 diff --git a/drivers/soc/apple/rtkit-helper.c b/drivers/soc/apple/rtkit-helper.c
+index 7f1f6ed9d..4b715afa4 100644
 --- a/drivers/soc/apple/rtkit-helper.c
 +++ b/drivers/soc/apple/rtkit-helper.c
 @@ -11,9 +11,12 @@
@@ -22,13 +23,14 @@ diff --git a/drivers/soc/apple/rtkit-helper.c b/drivers/soc/apple/rtkit-helper.c
  #define APPLE_ASC_CPU_CONTROL		0x44
  #define APPLE_ASC_CPU_CONTROL_RUN	BIT(4)
  
-@@ -36,6 +39,17 @@
+@@ -36,6 +39,18 @@ static int apple_rtkit_helper_shmem_setup(void *cookie, struct apple_rtkit_shmem
  		.name = "rtkit_map",
  	};
  
 +	/*
-+	 * psboot: the MTP's OSLog buffer outlives a kexec, as it outlives U-Boot's handoff; like U-Boot's helper, take
-+	 * it from the top of the SRAM, which the next kernel maps again, not from DRAM behind this kernel's DART.
++	 * The MTP's OSLog buffer outlives a kexec, as it outlives U-Boot's handoff;
++	 * like U-Boot's helper, take it from the top of the SRAM, which the next kernel
++	 * maps again, not from DRAM behind this kernel's DART.
 +	 */
 +	if (!bfr->iova && helper->sram && bfr == &helper->rtk->oslog_buffer &&
 +	    resource_size(helper->sram) >= bfr->size) {
