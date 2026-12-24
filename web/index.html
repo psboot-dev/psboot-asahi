@@ -142,14 +142,14 @@
     </li>
     <li>
       <h3>Install a Linux system</h3>
-      <p>In psboot's Advanced menu, <strong>Install Linux…</strong> puts one of the
+      <p>In psboot's Advanced menu, <strong>Install from bootc</strong> puts one of the
         <a href="https://images.psboot.dev/?platform=asahi">images built for Apple Silicon</a> (Bluefin LTS, Fedora
         Silverblue and Kinoite, AlmaLinux and more, with Asahi's kernel) in the free space the installer left: one
         new partition before the recovery partition at the end of the disk, whose number goes up by one. Nothing is
-        moved or resized, and macOS and its data are not touched. <strong>Remove Linux…</strong> deletes such a
-        partition again.</p>
-      <p class="note">Install Linux… has run on a MacBook Pro 14" (M2 Pro); no other Mac has been tried. It writes the
-        partition table of the disk macOS is on: try it only on a Mac whose data is backed up.</p>
+        moved or resized, and macOS and its data are not touched. <strong>Partition</strong> has
+        "Remove" for such a system.</p>
+      <p class="note">"Install from bootc" has run on a MacBook Pro 14" (M2 Pro); no other Mac has been tried. It writes
+        the partition table of the disk macOS is on: try it only on a Mac whose data is backed up.</p>
       <p>psboot also boots a system installed with its own installer, such as
         <a href="https://asahilinux.org/fedora/">Fedora Asahi Remix</a>; from an installed bootc system you can move
         to one of those images:</p>
@@ -168,8 +168,8 @@
   </ul>
 
   <h2>Update</h2>
-  <p class="dim">New builds are published here. Take <strong>Update psboot…</strong> in psboot's Advanced menu: with a
-    network, it downloads the files that changed, checks them and writes them on its ESP.</p>
+  <p class="dim">New builds are published here. Take <strong>Update psboot</strong> in Settings, in psboot's Advanced
+    menu: with a network, it downloads the files that changed, checks them and writes them on its ESP.</p>
   <p class="dim">Or unzip <a href="latest.zip">latest.zip</a> over psboot's ESP (the EFI
     partition the installer made for psboot, not another system's) after checking it against
     <a href="SHA256SUMS">SHA256SUMS</a>. From Linux, with that ESP mounted at <code>/mnt</code>:</p>
@@ -177,7 +177,7 @@
 <span class="p">$ </span>sha256sum --ignore-missing -c SHA256SUMS &amp;&amp; sudo unzip -o latest.zip -d /mnt</code></pre>
 
   <h2>Remove</h2>
-  <p class="dim">A system Install Linux… put on the disk goes with Remove Linux… in psboot's Advanced menu, first.
+  <p class="dim">A system "Install from bootc" put on the disk goes with "Partition" in psboot's Advanced menu, first.
     Then, in macOS, open Disk Utility, or run <code>diskutil list</code> in Terminal: delete the psboot ESP
     ("EFI - PSBOO…") and the small APFS volume next to it that the installer made for the psboot boot option.</p>
 

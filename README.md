@@ -26,9 +26,9 @@ and show its console, to boot from a USB drive. Updating psboot is replacing the
 On a Mac with a notch, U-Boot passes psboot `psboot.screen_top_offset=` with the notch's height from m1n1's device
 tree, so that psboot draws its logo where m1n1 drew it.
 
-To update an installed psboot, take **Update psboot…** in its Advanced menu: with a network, it downloads the files
-that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on the ESP it was
-started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
+To update an installed psboot, take **Update psboot** in Settings, in its Advanced menu: with a network, it
+downloads the files that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on
+the ESP it was started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
 partition the installer made for psboot, not another OS's) once it matches
 [SHA256SUMS](https://asahi.psboot.dev/SHA256SUMS), for example from Linux with the ESP mounted at `/mnt`:
 
@@ -45,19 +45,19 @@ A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, from
 [update-m1n1/dtbs.bin](https://asahi.psboot.dev/update-m1n1/dtbs.bin), the device trees here, or its own kernel's; all are in
 `SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main),
 with `psboot.efi` and its plugins, which images take for `psbootctl update`.
-Update psboot… and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
+"Update psboot" and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
 
 ## Installing Linux
 
 psboot, and Fedora through it, boot on a MacBook Pro 14" (M2 Pro), with its keyboard, trackpad, NVMe and USB-C,
-and "Install Linux…" has run there; no other Mac has been tried. **It writes the partition table of the disk macOS
+and "Install from bootc" has run there; no other Mac has been tried. **It writes the partition table of the disk macOS
 is on:** try it only on a Mac whose data is backed up.
 
 1. Leave free space for Linux. In the Asahi installer, `r` ("Resize an existing partition to make space for a new
    OS") shrinks macOS; then `f` ("Install an OS into free space") installs psboot, which takes 3.5 GB of that space
    (its ESP, and the 2.5 GB macOS volume every boot option has). The installer leaves the rest free: free at least
    16 GiB more than psboot's 3.5 GB, and more for the system's updates and your data.
-2. In psboot's Advanced menu, "Install Linux…", with Wi-Fi or a cable, offers the images of the catalog's `asahi`
+2. In psboot's Advanced menu, "Install from bootc", with Wi-Fi or a cable, offers the images of the catalog's `asahi`
    list ([images.psboot.dev](https://images.psboot.dev/?platform=asahi)) and a size: all of the free space, half
    of it, or less. Before anything is written it says what changes: one new partition in the free space, between
    psboot's ESP and the recovery partition at the end of the disk. The recovery partition's number, and that of any
@@ -66,8 +66,9 @@ is on:** try it only on a Mac whose data is backed up.
    composefs (one such system per ESP), its kernels and entries on psboot's ESP beside psboot's
    files, which stay as they are;
    psboot's menu boots it.
-3. "Remove Linux…" in the same menu deletes a partition "Install Linux…" made (its GPT name starts with
-   `psboot:`), after asking twice; the recovery partition gets its number back and the space is free again.
+3. "Partition" in the same menu, on that disk, has "Remove" for a system "Install from bootc" put there (a partition
+   whose GPT name starts with `psboot:`), after asking twice; the recovery partition gets its number back and
+   the space is free again.
    Nothing else can be removed there.
 
 The other way: from a bootc system installed with its own installer, `sudo bootc switch <image>` moves
@@ -75,8 +76,8 @@ it to one of those images.
 
 An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on Fedora Asahi Remix's
 kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its
-`/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install Linux…" puts
-it there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Still
+`/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install from bootc"
+puts it there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Still
 missing on such an image: the speakers (speakersafetyd, asahi-audio) and, where its Mesa has no Asahi driver, the
 GPU.
 
@@ -92,7 +93,7 @@ before. Tried on a MacBook Pro 14" (M2 Pro) only, where it is the front left por
 ## Build
 
 `./build.sh <site>` writes what the installer reads (`installer_data.json`, `os/psboot-<time>.zip`, `install`),
-`latest.zip` (that ESP's files alone), `esp/` (the same, one by one, for Update psboot…) and `update-m1n1/`, with
+`latest.zip` (that ESP's files alone), `esp/` (the same, one by one, for "Update psboot") and `update-m1n1/`, with
 `SHA256SUMS` of them: m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (its own release, not tied to
 psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with
 psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboot-install, Rust with
