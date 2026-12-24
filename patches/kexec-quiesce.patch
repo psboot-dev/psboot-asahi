@@ -9,7 +9,7 @@ helper's CPU as on removal, so that the next kernel finds them as a boot
 loader leaves them.
 ---
 diff --git a/drivers/mfd/macsmc.c b/drivers/mfd/macsmc.c
-index 31540f67d..87e68f4e4 100644
+index 31540f67d..6c0b593c8 100644
 --- a/drivers/mfd/macsmc.c
 +++ b/drivers/mfd/macsmc.c
 @@ -18,6 +18,7 @@
@@ -20,12 +20,13 @@ index 31540f67d..87e68f4e4 100644
  #include <linux/soc/apple/rtkit.h>
  #include <linux/unaligned.h>
  
-@@ -485,6 +486,17 @@ static int apple_smc_probe(struct platform_device *pdev)
+@@ -485,6 +486,18 @@ static int apple_smc_probe(struct platform_device *pdev)
  	return 0;
  }
  
 +/*
-+ * A kernel started by kexec wakes the SMC as the boot loader left it, quiesced; running, it never answers.
++ * A kernel started by kexec wakes the SMC as the boot loader left it, quiesced;
++ * running, it never answers.
 + */
 +static void apple_smc_shutdown(struct platform_device *pdev)
 +{
@@ -38,7 +39,7 @@ index 31540f67d..87e68f4e4 100644
  static const struct of_device_id apple_smc_of_match[] = {
  	{ .compatible = "apple,t8103-smc" },
  	{ .compatible = "apple,smc" },
-@@ -498,6 +510,7 @@ static struct platform_driver apple_smc_driver = {
+@@ -498,6 +511,7 @@ static struct platform_driver apple_smc_driver = {
  		.of_match_table = apple_smc_of_match,
  	},
  	.probe = apple_smc_probe,
