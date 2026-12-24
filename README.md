@@ -39,9 +39,10 @@ sha256sum --ignore-missing -c SHA256SUMS && sudo unzip -o latest.zip -d /mnt
 
 EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machines psboot starts under U-Boot.
 
-A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, with its own kernel's device trees, from
-[update-m1n1/m1n1.bin](https://asahi.psboot.dev/update-m1n1/m1n1.bin) (m1n1 with psboot's logo) as `M1N1=` and
-[update-m1n1/u-boot-nodtb.bin](https://asahi.psboot.dev/update-m1n1/u-boot-nodtb.bin) as `U_BOOT=`; both are in
+A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, from
+[update-m1n1/m1n1.bin](https://asahi.psboot.dev/update-m1n1/m1n1.bin) (m1n1 with psboot's logo) as `M1N1=`,
+[update-m1n1/u-boot-nodtb.bin](https://asahi.psboot.dev/update-m1n1/u-boot-nodtb.bin) as `U_BOOT=` and, as `DTBS=`,
+[update-m1n1/dtbs.bin](https://asahi.psboot.dev/update-m1n1/dtbs.bin), the device trees here, or its own kernel's; all are in
 `SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main),
 with `psboot.efi` and its plugins, which images take for `psbootctl update`.
 Update psboot… and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
@@ -85,8 +86,8 @@ GPU.
 [fairydust](https://github.com/AsahiLinux/linux/tree/fairydust) branch adds for DisplayPort on one USB-C port of the
 M1 and M2 Macs. A display needs that branch's `tps6598x-core` in the system's kernel too, which the
 [`asahi` images](https://github.com/psboot-dev/images#apple-silicon) have to turn on; without it the port has none, as
-before. Tried on a MacBook Pro 14" (M2 Pro) only, where it is the front left port. `update-m1n1` makes `boot.bin` with
-its own kernel's trees, which do not have it.
+before. Tried on a MacBook Pro 14" (M2 Pro) only, where it is the front left port. `update-m1n1` keeps it with
+`update-m1n1/dtbs.bin` as its `DTBS=`; the kernels' own trees do not have it.
 
 ## Build
 

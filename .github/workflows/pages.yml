@@ -94,7 +94,7 @@ jobs:
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           a="$RUNNER_TEMP/artifact"
           mkdir "$a"
-          cp site/update-m1n1/m1n1.bin site/update-m1n1/u-boot-nodtb.bin "$a/"
+          cp site/update-m1n1/*.bin "$a/"
           cp site/esp/EFI/BOOT/BOOTAA64.EFI "$a/psboot.efi"
           find site/esp/psboot -name '*.psb' -exec cp {} "$a/" \;
           cd "$a"
