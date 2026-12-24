@@ -2,13 +2,30 @@ From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Janne Grunau <j@jannau.net>
 Subject: [PATCH] arm64: dts: apple: Displays on USB-C (DP alt mode)
 
-The device tree half of AsahiLinux/linux's fairydust branch at 31f16a7e40dd
+The device tree half of AsahiLinux/linux's fairydust branch at 31f16a7e4059
 (its nine arm64: dts commits as one): a second display controller, its
 firmware, PHY and crossbar for one USB-C port of the M1 and M2 Macs, and the
 "displayport" reference by which the port's controller finds it. m1n1 keeps
 the display controller's firmware only for one the tree enables, so it takes
 these trees in boot.bin. A kernel without fairydust's tps6598x-core
 (fairydust/ here builds it) uses the port as before.
+
+psboot-asahi made this mail and its message from nine commits, all by Janne
+Grunau, on asahi-7.3.10-1:
+
+  e586f7d37197 arm64: dts: apple: t8103: Add dp-altmode dts hacks
+  6f3497645fe7 arm64: dts: apple: t8112: Add dp-altmode dts hacks
+  486fcfc6d76c arm64: dts: apple: t60xx: j[34]1[46]: Add dp-altmode hacks
+  255573b69926 arm64: dts: apple: t60xx: j[34]75: Add dp-altmode hacks
+  2da2ba9d8405 arm64: dts: apple: t6020-j474s: Add dp-altmode hacks
+  3b249f813601 HACK: arm64: dts: apple: t8103: Mark ps_atc1_common as always on
+  1617a73f7a9f HACK: arm64: dts: apple: t8112: Mark ps_atc1_common as always on
+  9176b36bcd62 HACK: arm64: dts: apple: t60xx: j[34]1[46]: Mark ps_atc1_common as always on
+  31f16a7e4059 HACK: arm64: dts: apple: t60xx: j[34]75: Mark ps_atc1_common as always on
+
+To make the diff again, with the branch's commit and the release tag it is on:
+
+  git diff asahi-7.3.10-1 31f16a7e405993631cefda7a90e7c902f105b5f5 -- arch/arm64/boot/dts
 ---
 diff --git a/arch/arm64/boot/dts/apple/t6001-j375c.dts b/arch/arm64/boot/dts/apple/t6001-j375c.dts
 index f3f98f0380..844bee0c4f 100644

@@ -77,7 +77,9 @@ make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
 # The Asahi kernel at linux.rev: the Macs' device trees (t*), m1n1 picks the machine's.
 clone linux https://github.com/AsahiLinux/linux "$w/linux" --filter=blob:none --sparse
 git -C "$w/linux" sparse-checkout set arch/arm64/boot/dts/apple include/dt-bindings include/uapi/linux scripts/dtc
-# Displays on USB-C, which linux.rev's trees leave out.
+# Displays on USB-C, which linux.rev's trees leave out. psboot's kernel is built from this tree too: device trees alone.
+other=$(git apply --numstat "$here/dts/fairydust.patch" | cut -f3- | grep -v '^arch/arm64/boot/dts/' || true)
+[ -z "$other" ] || { echo "dts/fairydust.patch: not a device tree: $other" >&2 && exit 1; }
 git -C "$w/linux" apply "$here/dts/fairydust.patch"
 # Its own dtc: the trees have floating-point values (Asahi's dtc patch).
 (
