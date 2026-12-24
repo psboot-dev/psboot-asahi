@@ -59,10 +59,11 @@ is on:** try it only on a Mac whose data is backed up.
    OS") shrinks macOS; then `f` ("Install an OS into free space") installs psboot, which takes 3.5 GB of that space
    (its ESP, and the 2.5 GB macOS volume every boot option has). The installer leaves the rest free: free at least
    16 GiB more than psboot's 3.5 GB, and more for the system's updates and your data.
-2. In psboot's Advanced menu, "Install from bootc", with Wi-Fi or a cable, offers the images of the catalog's `asahi`
-   list ([images.psboot.dev](https://images.psboot.dev/?platform=asahi)) and a size: all of the free space, half
-   of it, or less. Before anything is written it says what changes: one new partition in the free space, between
-   psboot's ESP and the recovery partition at the end of the disk. The recovery partition's number, and that of any
+2. In psboot's Advanced menu, "Install from bootc", with Wi-Fi or a cable, offers a few well-known images
+   (Fedora Silverblue and Kinoite, AlmaLinux and more), any other arm64 bootc image by its reference,
+   such as `quay.io/fedora-ostree-desktops/silverblue:45`, and a size: all of the free space, half of it, or
+   less. Before anything is written it says what changes: one new partition in the free space, between psboot's ESP
+   and the recovery partition at the end of the disk. The recovery partition's number, and that of any
    other partition after the free space, goes up by one (5 becomes 6, for example); nothing is moved or resized,
    and macOS and its data are not touched. The system is installed on ostree, its kernel in its own `/boot`, or on
    composefs (one such system per ESP), its kernels and entries on psboot's ESP beside psboot's
@@ -74,7 +75,7 @@ is on:** try it only on a Mac whose data is backed up.
    Nothing else can be removed there.
 
 The other way: from a bootc system installed with its own installer, `sudo bootc switch <image>` moves
-it to one of those images.
+it to another image.
 
 An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on psboot's kernel bundle
 ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its `/var/lib/psboot/kernel`, with the ESP's

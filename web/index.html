@@ -98,7 +98,6 @@
 <main>
   <nav class="top">
     <a class="home" href="https://psboot.dev/">psboot</a>
-    <a href="https://images.psboot.dev/?platform=asahi">Images</a>
     <a href="https://github.com/psboot-dev/psboot-asahi">Source</a>
   </nav>
 
@@ -142,17 +141,18 @@
     </li>
     <li>
       <h3>Install a Linux system</h3>
-      <p>In psboot's Advanced menu, <strong>Install from bootc</strong> puts one of the
-        <a href="https://images.psboot.dev/?platform=asahi">images built for Apple Silicon</a> (Bluefin LTS, Fedora
-        Silverblue and Kinoite, AlmaLinux and more, with Asahi's kernel) in the free space the installer left: one
-        new partition before the recovery partition at the end of the disk, whose number goes up by one. Nothing is
-        moved or resized, and macOS and its data are not touched. <strong>Partition</strong> has
+      <p>In psboot's Advanced menu, <strong>Install from bootc</strong> puts a
+        <a href="https://bootc-dev.github.io/bootc/">bootc</a> image (Fedora Silverblue and Kinoite,
+        AlmaLinux and more, or any other arm64 one by its reference, such as
+        <code>quay.io/fedora-ostree-desktops/silverblue:45</code>) on Asahi's kernel in the free space
+        the installer left: one new partition before the recovery partition at the end of the disk, whose number goes
+        up by one. Nothing is moved or resized, and macOS and its data are not touched. <strong>Partition</strong> has
         "Remove" for such a system.</p>
       <p class="note">"Install from bootc" has run on a MacBook Pro 14" (M2 Pro); no other Mac has been tried. It writes
         the partition table of the disk macOS is on: try it only on a Mac whose data is backed up.</p>
       <p>psboot also boots a system installed with its own installer, such as
         <a href="https://asahilinux.org/fedora/">Fedora Asahi Remix</a>; from an installed bootc system you can move
-        to one of those images:</p>
+        to another image:</p>
       <pre><code><span class="p">$ </span>sudo bootc switch &lt;image&gt;</code></pre>
     </li>
   </ol>
