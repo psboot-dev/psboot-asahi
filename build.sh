@@ -3,8 +3,9 @@
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
 #                            latest.zip, that ESP's files alone to update an installed one, and esp/, the same one by one with
 #                            their SHA256SUMS for psboot's own "Update psboot…"; update-m1n1/m1n1.bin
-#                            (m1n1 with the logo) and update-m1n1/u-boot-nodtb.bin, update-m1n1's M1N1= and U_BOOT=;
-#                            SHA256SUMS of all four
+#                            (m1n1 with the logo), update-m1n1/u-boot-nodtb.bin and update-m1n1/dtbs.bin (the device
+#                            trees, one after the other), update-m1n1's M1N1=, U_BOOT= and DTBS=;
+#                            SHA256SUMS of all these
 # KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
 # PSBOOT_SRC=<dir>           a checkout of psboot at psboot.rev, in place of fetching it
@@ -116,7 +117,8 @@ im=$(command -v magick || command -v convert) || { echo "ImageMagick is needed" 
 mkdir -p "$site/update-m1n1"
 cat "$w/m1n1/build/m1n1.bin" "$w/logo" > "$site/update-m1n1/m1n1.bin"
 cp "$u/u-boot-nodtb.bin" "$site/update-m1n1/"
-cat "$site/update-m1n1/m1n1.bin" "$w/dtb"/*.dtb "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
+cat "$w/dtb"/*.dtb > "$site/update-m1n1/dtbs.bin"
+cat "$site/update-m1n1/m1n1.bin" "$site/update-m1n1/dtbs.bin" "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
 
 # psboot on the Asahi kernel with patches/series: psboot's config, with kernel.config's options.
 if [ -z "${PSBOOT:-}" ]; then
