@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Boot the disk by psboot in QEMU, log in on the serial console as the first user, run check.sh by sudo.
+Usage: drive.py <name> minimal|desktop|own <kernel's release wanted> <disk> <psboot.efi> <out> <psboot's options>"""
+import json, os, re, shutil, socket, subprocess, sys, time
+name, kind, want, disk, efi, out, more = sys.argv[1:8]
+user, password = os.environ["NEW_USER"], os.environ["PASSWORD"]
+code = os.environ["OVMF"]
+tmp = "/var/tmp/proto"
+shutil.copy(code.replace("CODE", "VARS"), f"{tmp}/vars.fd")
+for s in ("tty", "qmp"):
+    if os.path.exists(f"{tmp}/{s}"): os.unlink(f"{tmp}/{s}")
+q = subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "6144" if kind == "desktop" else "4096",
+    "-smp", "4", "-no-reboot", "-display", "none", "-device", "virtio-vga", "-device", "virtio-rng-pci",
+    "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,unit=1,file={tmp}/vars.fd",
+    "-drive", f"file={disk},format=raw,if=none,id=disk,cache=unsafe", "-device", "nvme,drive=disk,serial=psboot",
+    "-nic", "user,model=virtio-net-pci", "-kernel", efi,
+    "-chardev", f"socket,id=tty,path={tmp}/tty,server=on,wait=off", "-serial", "chardev:tty",
+    "-qmp", f"unix:{tmp}/qmp,server=on,wait=off",
+    "-append", f"console=ttyS0 panic=-1 printk.time=1 psboot.quiet=0 {more} systemd.show_status=1"])
+def sock(path):
+    for _ in range(50):
+        try:
+            s = socket.socket(socket.AF_UNIX); s.connect(path); return s
+        except OSError: time.sleep(0.1)
+    raise SystemExit(f"no {path}")
+tty, qmp = sock(f"{tmp}/tty"), sock(f"{tmp}/qmp")
+tty.settimeout(1)
+seen = ""
+def clean(s): return re.sub(r"\x1b(\[[0-9;?>=]*[a-zA-Z]|\][^\x07\x1b]*(\x07|\x1b\\)|[=>()][B0]?)", "", s).replace("\r", "")
+def until(pattern, seconds, start=0):
+    global seen
+    end = time.time() + seconds
+    while time.time() < end:
+        m = re.search(pattern, clean(seen[start:]))
+        if m: return m
+        try:
+            d = tty.recv(65536)
+            if not d: break
+            seen += d.decode(errors="replace")
+        except TimeoutError: pass
+    return None
+def send(s): tty.sendall(s.encode() + b"\r")
+def monitor(cmd, **args):
+    if not getattr(monitor, "f", None):
+        monitor.f = qmp.makefile("rw"); monitor.f.readline(); monitor("qmp_capabilities")
+    monitor.f.write(json.dumps({"execute": cmd, "arguments": args}) + "\n"); monitor.f.flush()
+    while True:
+        r = json.loads(monitor.f.readline())
+        if "return" in r or "error" in r: return r
+def shot(to): monitor("screendump", filename=f"{out}.ppm"); time.sleep(1); subprocess.run(["convert", f"{out}.ppm", "-resize", "1024x", "-quality", "50", to])
+def main():
+    t = time.time()
+    if not until(r"login: ?$", 300): return "no login prompt"
+    print(f"PROTO-BOOT login prompt after {time.time() - t:.0f} s", flush=True)
+    for _ in range(3):
+        at = len(seen)
+        send(user)
+        if not until(r"(Password|Passwor[td]|Kennwort): ?", 30, at): continue
+        time.sleep(0.5); at = len(seen)
+        send(password)
+        time.sleep(2); send("echo READY-$((6*7))")
+        if until(r"READY-42", 30, at): break
+    else: return "not logged in"
+    print("PROTO-BOOT logged in by the password", flush=True)
+    at = len(seen)
+    send(f"echo '{password}' | sudo -S bash /run/psboot-test.sh {kind}; echo END-$((6*7))")
+    done = until(r"END-42", 600, at)
+    print("\n".join(l for l in clean(seen[at:]).split("\n") if "PROTO-IN" in l), flush=True)
+    if kind == "desktop":
+        time.sleep(25); shot(f"{out}.jpg")
+    if not done: return "check.sh did not end"
+    if f"uname {want}," not in clean(seen[at:]): return f"not on {want}"
+    send(f"echo '{password}' | sudo -S systemctl poweroff")
+    try: q.wait(90)
+    except subprocess.TimeoutExpired: return "no poweroff"
+why = main()
+q.kill()
+open(f"{out}.log", "w").write(clean(seen))
+text = clean(seen)
+print("\n".join(l for l in text.split("\n") if re.search(r"psboot: |Command line:", l))[:3000])
+if why:
+    print(f"PROTO-BOOT {name} {kind}: FAILED: {why}\n--- the console's end"); print(text[-7000:])
+    raise SystemExit(1)
+print(f"PROTO-BOOT {name} {kind}: ok")
+if os.path.exists(f"{out}.jpg"):
+    subprocess.run(f"echo BEGIN-JPG {name}; base64 -w 200 {out}.jpg; echo END-JPG", shell=True)
