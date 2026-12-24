@@ -76,6 +76,8 @@ make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
 # The Asahi kernel at linux.rev: the Macs' device trees (t*), m1n1 picks the machine's.
 clone linux https://github.com/AsahiLinux/linux "$w/linux" --filter=blob:none --sparse
 git -C "$w/linux" sparse-checkout set arch/arm64/boot/dts/apple include/dt-bindings include/uapi/linux scripts/dtc
+# Displays on USB-C, which linux.rev's trees leave out.
+git -C "$w/linux" apply "$here/dts/fairydust.patch"
 # Its own dtc: the trees have floating-point values (Asahi's dtc patch).
 (
     cd "$w/linux/scripts/dtc"
@@ -150,7 +152,7 @@ if [ -z "${PSBOOT:-}" ]; then
     # LICENSES names this kernel and what boot.bin holds.
     {
         echo "m1n1 $(tag m1n1): MIT, parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo (m1n1/boot.bin)"
-        echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple (m1n1/boot.bin)"
+        echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch (m1n1/boot.bin)"
         echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd (m1n1/boot.bin)"
     } > "$w/licenses"
     FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install,logo HOSTAP=$h \

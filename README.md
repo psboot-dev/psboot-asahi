@@ -10,8 +10,8 @@ curl -sSfL https://asahi.psboot.dev/install | sh
 It makes a new macOS boot volume with Asahi's m1n1 (stage 1) and a 1 GB FAT ESP beside it, which holds:
 
 - `m1n1/boot.bin`: Asahi's m1n1 at `m1n1.rev` (stage 2, as released), psboot's logo, the Macs' device trees
-  from the Asahi kernel at `linux.rev`, and Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines and
-  `bootcmd.cmd`, its boot command.
+  from the Asahi kernel at `linux.rev` with `dts/fairydust.patch` ([Displays on USB-C](#displays-on-usb-c)), and
+  Asahi's U-Boot at `u-boot.rev` with `u-boot.config`'s lines and `bootcmd.cmd`, its boot command.
 - `EFI/BOOT/BOOTAA64.EFI` and `psboot/plugins/`: psboot at `psboot.rev`, built here on the Asahi kernel at
   `linux.rev` with psboot's kernel config, `kernel.config`'s options and the kernel patches in `patches/series`;
   each says why it is needed. Its initramfs has psboot's own installer, psboot-install, with `install.conf`, and
@@ -78,6 +78,15 @@ kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-d
 it there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Still
 missing on such an image: the speakers (speakersafetyd, asahi-audio) and, where its Mesa has no Asahi driver, the
 GPU.
+
+## Displays on USB-C
+
+`boot.bin`'s device trees have what Asahi's experimental
+[fairydust](https://github.com/AsahiLinux/linux/tree/fairydust) branch adds for DisplayPort on one USB-C port of the
+M1 and M2 Macs. A display needs that branch's `tps6598x-core` in the system's kernel too, which the
+[`asahi` images](https://github.com/psboot-dev/images#apple-silicon) have to turn on; without it the port has none, as
+before. Tried on a MacBook Pro 14" (M2 Pro) only, where it is the front left port. `update-m1n1` makes `boot.bin` with
+its own kernel's trees, which do not have it.
 
 ## Build
 
