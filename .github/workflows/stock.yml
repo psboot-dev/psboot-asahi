@@ -36,8 +36,8 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 dosfstools mtools cpio zstd podman skopeo >/dev/null
-      - name: psboot at psboot.rev, the installer's runtime and the kernel bundle
+          sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 dosfstools mtools cpio zstd podman >/dev/null
+      - name: psboot at psboot.rev and the kernel bundle
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -49,10 +49,8 @@ jobs:
           sudo podman artifact extract "$p" psboot
           # An artifact's files keep no mode.
           sudo chmod -R a+rx psboot
-          echo "RUNTIME=$i/psboot-install-runtime@$(sudo skopeo inspect --raw "docker://$i/psboot-install-runtime:latest" |
-            sha256sum | sed 's/ .*//;s/^/sha256:/')" >> "$GITHUB_ENV"
           sudo PIN=${{ matrix.pin }} ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
       - run: |
-          sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
+          sudo tests/stock-boot.sh psboot bundle "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
       - if: failure()
         run: grep -a psboot boot.log | head -n 100; tail -n 300 boot.log
