@@ -76,19 +76,25 @@ it to one of those images.
 
 An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on Fedora Asahi Remix's
 kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its
-`/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install from bootc"
-puts it there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Still
-missing on such an image: the speakers (speakersafetyd, asahi-audio) and, where its Mesa has no Asahi driver, the
-GPU.
+`/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install from bootc" puts it
+there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. What is not the
+kernel's (the speakers' speakersafetyd and asahi-audio, the Touch Bar's tiny-dfr, the battery's charge limit, on EL Mesa
+with the GPU's driver) is packages the image does not have: the bundle names them, and where they come from, in
+`sysext-packages.d/50-psboot-asahi.toml` for [rpm-sysext](https://github.com/eseiker/rpm-sysext) (0.7.0 or later), which
+makes a layer of them over the image. The bundle's artifact has it too, for an installer to do so before the first boot;
+on a system that is there, `sudo rpm-sysext self-install` and a restart, and it does so once there is a network. A
+server image (fedora-bootc, almalinux-bootc, centos-bootc) comes without Wi-Fi and needs a wired adapter for that.
+AlmaLinux 10.3 has no LLVM for that Mesa and stays without the GPU; CentOS Stream 10 and AlmaLinux Kitten have it.
 
 ## Displays on USB-C
 
 `boot.bin`'s device trees have what Asahi's experimental
-[fairydust](https://github.com/AsahiLinux/linux/tree/fairydust) branch adds for DisplayPort on one USB-C port of the
-M1 and M2 Macs. A display needs that branch's `tps6598x-core` in the system's kernel too, which the
-[`asahi` images](https://github.com/psboot-dev/images#apple-silicon) have to turn on; without it the port has none, as
-before. Tried on a MacBook Pro 14" (M2 Pro) only, where it is the front left port. `update-m1n1` keeps it with
-`update-m1n1/dtbs.bin` as its `DTBS=`; the kernels' own trees do not have it.
+[fairydust](https://github.com/AsahiLinux/linux/tree/fairydust) branch adds for DisplayPort on one USB-C port of the M1
+and M2 Macs. A display needs that branch's `tps6598x-core` in the system's kernel too. The kernel bundle (`fairydust/`)
+and the [`asahi` images](https://github.com/psboot-dev/images#apple-silicon) have it, off until `sudo systemctl enable
+--now asahi-fairydust`; without it the port has no display, as before. Tried on a MacBook Pro 14" (M2 Pro) only, where
+it is the front left port. `update-m1n1` keeps it with `update-m1n1/dtbs.bin` as its `DTBS=`; the kernels' own trees do
+not have it.
 
 ## Build
 
@@ -97,17 +103,20 @@ before. Tried on a MacBook Pro 14" (M2 Pro) only, where it is the front left por
 `SHA256SUMS` of them: m1n1 at `m1n1.rev`, the device trees and kernel at `linux.rev` (its own release, not tied to
 psboot's kernel version), Asahi's U-Boot at `u-boot.rev` and psboot at `psboot.rev`. It runs on arm64 Linux with
 psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboot-install, Rust with
-`aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot
-builds between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and
-`update-m1n1/`'s files with psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io.
-`./bundle.sh <psboot-build> <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that
-`kernel-16k.rev` names by their sha256 (podman, a Fedora container), which the workflow pushes as
-`psboot-asahi-platform`. The `bump` workflow proposes the newest of each `*.rev` in its own pull request; one that
-changes what a Mac boots or installs is tried on a Mac before it is merged. The `tests` workflow checks each `*.rev`
-against what it pins, and that `.github/bump-pr.sh` and `.github/changes.sh`, the same in psboot's four repositories,
-are those `.github/shared.sha256` names.
+`aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
+between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and `update-m1n1/`'s files with
+psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io. `./bundle.sh <psboot-build>
+<psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
+sha256 (podman, a Fedora container), with `fairydust/`'s module built for that kernel and `platform/run/`'s files in the
+system's `/run`. The workflow pushes it as `psboot-asahi-platform`, with the packages file once more as
+`sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh` (the
+`stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
+newest of each `*.rev` in its own pull request; one that changes what a Mac boots or installs is tried on a Mac before
+it is merged. The `tests` workflow checks each `*.rev` against what it pins, and that `.github/bump-pr.sh` and
+`.github/changes.sh`, the same in psboot's four repositories, are those `.github/shared.sha256` names.
 
 ## License
 
-Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (MIT), the device trees
-(GPL-2.0 or MIT) and U-Boot (GPL-2.0) are built from their sources at the pinned revisions.
+Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (MIT), the device trees (GPL-2.0 or
+MIT) and U-Boot (GPL-2.0) are built from their sources at the pinned revisions. `fairydust/` is Linux's
+`drivers/usb/typec/tipd` with that branch's changes, at 31f16a7e40dd (GPL-2.0).

@@ -4,7 +4,10 @@
 # with the ESP's vendorfw/firmware.cpio (the Mac's own firmware) after it, and psboot-install as its updater.
 # Usage: ./bundle.sh <psboot-build> <psboot-install, aarch64> <out>   the kernel-16k of kernel-16k.rev
 #        ./bundle.sh newest                                          kernel-16k.rev for the copr's newest, on stdout
-# kernel-16k.rev: sha256sum's lines for the four RPMs, whose names carry the version.
+# kernel-16k.rev: sha256sum's lines for the five RPMs, whose names carry the version; kernel-16k-devel builds fairydust/,
+#                 the USB-C displays' module (README), and is not in the bundle.
+# rpm-sysext.rev: "<tag> <sha256>" of the rpm-sysext-aarch64 of a release of it, beside the bundle with the packages file
+#                 for an installer to make the layer with (README).
 # FEDORA=<release>   the copr's Fedora (default 45); PODMAN=<podman> (default podman)
 # The copr signs with one key, known here by its fingerprint: the host that serves the packages serves the key too.
 key=9E4DF9135D39DDFFC77B514EB2D8704E00C08EA0
@@ -24,20 +27,21 @@ else
 fi
 
 # Its output on stderr: stdout is newest's lines alone.
-${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -e KEY="$key" -v "$w:/out" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
+${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -e KEY="$key" -v "$w:/out" -v "$here/fairydust:/fairydust:ro" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
+    dnf -y -q install cpio curl elfutils-libelf-devel gcc gnupg2 kmod make >/dev/null
     copr=https://download.copr.fedorainfracloud.org/results/@asahi/kernel
     cat > /etc/yum.repos.d/asahi-kernel.repo <<EOF
 [asahi-kernel]
 name=Fedora Asahi Remix kernel copr
 baseurl=$copr/fedora-\$releasever-\$basearch/
 EOF
-    dnf -y -q install cpio curl gnupg2 kmod >/dev/null
     mkdir /tmp/rpms /out/k && cd /tmp/rpms
     if [ -n "$NEWEST" ]; then
-        dnf -q download --repo asahi-kernel kernel-16k-core kernel-16k-modules-core kernel-16k-modules kernel-16k-modules-extra
+        dnf -q download --repo asahi-kernel kernel-16k-core kernel-16k-modules-core kernel-16k-modules kernel-16k-modules-extra \
+            kernel-16k-devel
         v=$(ls kernel-16k-core-*.rpm)
         v=${v#kernel-16k-core-}
-        for n in modules-core modules modules-extra; do
+        for n in modules-core modules modules-extra devel; do
             [ -e "kernel-16k-$n-$v" ] || { echo "kernel-16k-$n is not at kernel-16k-core-$v" >&2 && exit 1; }
         done
     else
@@ -67,6 +71,7 @@ EOF
     [ -d "$m" ] || m=/out/k/usr/lib/modules
     mv "$m" /out/modules
     v=$(ls /out/modules)
+    /fairydust/build.sh "/out/k/usr/src/kernels/$v" "/out/modules/$v"
     # depmod -b reads <base>/lib/modules.
     mkdir -p /tmp/b/lib && ln -s /out/modules /tmp/b/lib/modules && depmod -b /tmp/b "$v"
     rm -rf /out/k
@@ -87,4 +92,10 @@ for o in ARCH_APPLE=y ARM64_16K_PAGES=y KEXEC_FILE=y DRM_ASAHI NVME_APPLE APPLE_
 done
 [ -s "$w/modules/$v/modules.dep" ] || { echo "kernel-16k $v: no modules.dep" >&2 && exit 1; }
 
-NATIVE=CONFIG_DRM_ASAHI ESP=vendorfw/firmware.cpio UPDATER=$installer "$build" bundle "$w/modules" "$out"
+NATIVE=CONFIG_DRM_ASAHI ESP=vendorfw/firmware.cpio RUN=$here/platform/run UPDATER=$installer \
+    "$build" bundle "$w/modules" "$out"
+cp "$here/platform/run/sysext-packages.d/50-psboot-asahi.toml" "$out/sysext-packages.toml"
+read -r tag sha < "$here/rpm-sysext.rev"
+curl -sSfL --retry 3 -o "$out/rpm-sysext" "https://github.com/eseiker/rpm-sysext/releases/download/$tag/rpm-sysext-aarch64"
+echo "$sha  $out/rpm-sysext" | sha256sum --quiet -c
+chmod 0755 "$out/rpm-sysext"

@@ -1,4 +1,5 @@
 0dfb303792a70d70e63e3e15361a4e385afc035aea9addc8c939c9ec9eb80a71  kernel-16k-core-7.3.9-400.asahi.fc45.aarch64.rpm
+ea9cc1ad9e3bff070c81a021e69c88cab4957e5312c3e050be6f9ebf565d9015  kernel-16k-devel-7.3.9-400.asahi.fc45.aarch64.rpm
 c9853f377a34529584800789b5e03fff60b223d74565fa1e47d92b6dd39737be  kernel-16k-modules-7.3.9-400.asahi.fc45.aarch64.rpm
 db75b51f73a1b7bc74d8ccc800968c2c040cecb3cbea38476829b781ffee9971  kernel-16k-modules-core-7.3.9-400.asahi.fc45.aarch64.rpm
 7450b2a6afdfd01c6f99a44466dfb240974ae1a796ef11183a3bc298ee37c37f  kernel-16k-modules-extra-7.3.9-400.asahi.fc45.aarch64.rpm

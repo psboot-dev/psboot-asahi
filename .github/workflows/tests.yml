@@ -53,16 +53,27 @@ jobs:
             [ "$named" = "$commit" ] || { echo "::error::$f: $url's $tag is ${named:-missing}, not $commit"; exit 1; }
             echo "$p $tag $commit"
           done
-      - name: kernel-16k.rev names the four kernel-16k RPMs of one version by their sha256
+      - name: kernel-16k.rev names the five kernel-16k RPMs of one version by their sha256
         run: |
           f=kernel-16k.rev
-          names="$(sed -n 's/^[0-9a-f]\{64\}  \(kernel-16k\(-core\|-modules\|-modules-core\|-modules-extra\)-.*\.aarch64\.rpm\)$/\1/p' "$f")"
-          versions="$(sed 's/^kernel-16k\(-core\|-modules-core\|-modules-extra\|-modules\)-\(.*\)\.aarch64\.rpm$/\2/' <<<"$names" | sort -u)"
-          if [ "$(wc -l < "$f")" != 4 ] || [ "$(sort -u <<<"$names" | wc -l)" != 4 ] || [ "$(wc -l <<<"$versions")" != 1 ]; then
-            echo "::error::$f is not sha256sum's four lines for kernel-16k-core, -modules, -modules-core and -modules-extra of one version"
+          names="$(sed -n 's/^[0-9a-f]\{64\}  \(kernel-16k\(-core\|-modules\|-modules-core\|-modules-extra\|-devel\)-.*\.aarch64\.rpm\)$/\1/p' "$f")"
+          versions="$(sed 's/^kernel-16k\(-core\|-devel\|-modules-core\|-modules-extra\|-modules\)-\(.*\)\.aarch64\.rpm$/\2/' <<<"$names" | sort -u)"
+          if [ "$(wc -l < "$f")" != 5 ] || [ "$(sort -u <<<"$names" | wc -l)" != 5 ] || [ "$(wc -l <<<"$versions")" != 1 ]; then
+            echo "::error::$f is not sha256sum's five lines for kernel-16k-core, -devel, -modules, -modules-core and -modules-extra of one version"
             exit 1
           fi
           echo "kernel-16k $versions"
+      - name: rpm-sysext.rev is "<tag> <sha256>" of a release's rpm-sysext-aarch64
+        run: |
+          read -r tag sha rest < rpm-sysext.rev
+          if [ "$(wc -l < rpm-sysext.rev)" != 1 ] || [ -n "$rest" ] || ! [[ $tag =~ ^v[0-9.]+$ && $sha =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::rpm-sysext.rev is not one line: <tag> <sha256>"
+            exit 1
+          fi
+          # bundle.sh checks the download against it.
+          sums="$(curl -sSfL --retry 3 "https://github.com/eseiker/rpm-sysext/releases/download/$tag/SHA256SUMS")"
+          grep -qx "$sha  rpm-sysext-aarch64" <<<"$sums" || { echo "::error::rpm-sysext $tag's is not $sha"; exit 1; }
+          echo "rpm-sysext $tag $sha"
       - name: installer.rev is "<version> <sha256>" of an Asahi installer its CDN has
         run: |
           read -r v sha rest < installer.rev
