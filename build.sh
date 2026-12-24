@@ -2,7 +2,7 @@
 # Usage: ./build.sh <site>   the asahi-installer repository psboot installs from (and web/index.html, its page): installer_data.json,
 #                            os/psboot-<date>.zip (an ESP: m1n1/boot.bin, psboot.efi as EFI/BOOT/BOOTAA64.EFI) and install;
 #                            latest.zip, that ESP's files alone to update an installed one, and esp/, the same one by one with
-#                            their SHA256SUMS for psboot's own "Update psboot…"; update-m1n1/m1n1.bin
+#                            their SHA256SUMS for psboot's own "Update psboot"; update-m1n1/m1n1.bin
 #                            (m1n1 with the logo), update-m1n1/u-boot-nodtb.bin and update-m1n1/dtbs.bin (the device
 #                            trees, one after the other), update-m1n1's M1N1=, U_BOOT= and DTBS=;
 #                            SHA256SUMS of all these
@@ -138,7 +138,7 @@ if [ -z "${PSBOOT:-}" ]; then
         bash "$p/build/hostap.sh" "$h"
         done_ "$h"
     }
-    # "Update psboot…" takes the ESP's files from where this site is published; an install of an image without an
+    # "Update psboot" takes the ESP's files from where this site is published; an install of an image without an
     # Asahi kernel, the kernel bundle (bundle.sh) CI pushes from main.
     {
         cat "$here/install.conf"
@@ -147,7 +147,7 @@ if [ -z "${PSBOOT:-}" ]; then
         # bundle.sh's NATIVE: an install without the network knows an image with an Asahi kernel.
         echo "native=CONFIG_DRM_ASAHI"
     } > "$w/install.conf"
-    # "Install Linux…" in free space and "Remove Linux…": psboot with its install feature, and in the initramfs
+    # "Install from bootc" in free space and "Partition": psboot with its install feature, and in the initramfs
     # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's
     # boot logo too, where m1n1 draws it: U-Boot gives none.
     (cd "$p" && FEATURES=install sh build/install.sh aarch64)
@@ -179,7 +179,7 @@ mv "$w/esp" "$w/pkg/esp"
 (cd "$w/pkg" && find esp psboot.icns | LC_ALL=C sort | zip -q -X "$site/os/$name" -@)
 # The same files to unzip over an installed ESP.
 (cd "$w/pkg/esp" && zip -q -X -r "$site/latest.zip" .)
-# And one by one with their own SHA256SUMS, for "Update psboot…" in psboot's menu.
+# And one by one with their own SHA256SUMS, for "Update psboot" in psboot's menu.
 cp -r "$w/pkg/esp" "$site/esp"
 (cd "$site/esp" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > "$w/esp.sums")
 mv "$w/esp.sums" "$site/esp/SHA256SUMS"
