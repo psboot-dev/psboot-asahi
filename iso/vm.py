@@ -9,11 +9,16 @@ cmd = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "9216" if mode
     "-display", "none", "-device", "virtio-vga", "-device", "virtio-rng-pci", "-device", "qemu-xhci", "-device", "usb-tablet",
     "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,unit=1,file={tmp}/vars.fd",
     "-drive", f"file={disk},format=raw,if=none,id=disk,cache=unsafe,discard=unmap", "-device", "nvme,drive=disk,serial=psboot",
-    "-nic", "user,model=virtio-net-pci", "-kernel", kernel, "-append", args,
+    "-nic", "user,model=virtio-net-pci",
     "-serial", f"file:{out}.log", "-serial", f"file:{out}.said", "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"]
 # The ISO as the USB drive it would be written to.
 if iso: cmd += ["-drive", f"file={iso},format=raw,if=none,id=iso,readonly=on", "-device", "usb-storage,drive=iso"]
 if more: cmd += ["-drive", f"file={more},format=raw,if=none,id=more,readonly=on", "-device", "usb-storage,drive=more"]
+if kernel: cmd += ["-kernel", kernel, "-append", args]
+# Started by the firmware from this disk.
+boot, smbios = os.environ.get("BOOT"), os.environ.get("SMBIOS")
+if boot: cmd += ["-drive", f"file={boot},format=raw,if=none,id=boot,cache=unsafe", "-device", "virtio-blk-pci,drive=boot,bootindex=0"]
+if smbios: cmd += ["-smbios", smbios]
 if initrd: cmd += ["-initrd", initrd]
 q = subprocess.Popen(cmd)
 for _ in range(50):
@@ -49,9 +54,13 @@ def calamares():
     text("tester"); key("tab"); key("tab"); key("tab"); text("correct-horse-7"); key("tab"); text("correct-horse-7"); time.sleep(3); shot("users filled")
     key("alt", "n"); time.sleep(5); shot("summary")
     key("alt", "i"); time.sleep(4); shot("sure"); key("alt", "i"); time.sleep(20); shot("installing")
+steps = [x.split("=", 1) for x in os.environ.get("STEPS", "").split(";") if x]
 t0 = last = time.time(); done = set(); at = 0
 while q.poll() is None and time.time() - t0 < int(limit):
     time.sleep(1); s = said()
+    if steps and steps[0][0] in open(f"{out}.log", errors="replace").read():
+        what, keys = steps.pop(0); time.sleep(3); shot(what)
+        for k in keys.split(): key(k); time.sleep(0.6)
     if len(s) > at: sys.stdout.write(s[at:]); sys.stdout.flush(); at = len(s)
     if "SHOT" in s and "s" not in done: done.add("s"); shot("desktop"); last = time.time()
     if "CALAMARES" in s and "c" not in done: done.add("c"); calamares(); last = time.time()
