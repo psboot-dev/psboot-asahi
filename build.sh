@@ -180,16 +180,16 @@ if [ -z "${PSBOOT:-}" ]; then
         echo "variants=CONFIG_RHEL_DIFFERENCES $bundle-el10:latest"
         # Who signs both there (pages.yml): an install takes no other.
         echo "signer=https://github.com/$owner/psboot-asahi/.github/workflows/pages.yml@refs/heads/main"
-        # bundle.sh's NATIVE: an install without the network knows an image with an Asahi kernel.
+        # bundle.sh's PSBOOT_BUNDLE_NATIVE: an install without the network knows an image with an Asahi kernel.
         echo "native=CONFIG_DRM_ASAHI"
     } > "$w/install.conf"
     # "Install from bootc" in free space and "Partition": psboot with its install feature, and in the initramfs
     # psboot-install with install.conf, and https, by which the menu has the catalog. m1n1's logo is psboot's
     # boot logo too, where m1n1 draws it: U-Boot gives none.
-    (cd "$p" && FEATURES=install sh build/install.sh aarch64)
+    (cd "$p" && PSBOOT_FEATURES=install sh build/install.sh aarch64)
     # LICENSES names this kernel and what boot.bin holds.
     sed 's|$| (m1n1/boot.bin)|' "$w/boot.licenses" > "$w/licenses"
-    FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install,logo HOSTAP=$h \
+    PSBOOT_MACHINE=asahi PSBOOT_FEATURES=install PSBOOT_WITH=bt,keymap,net,pad,wifi,https,install,logo PSBOOT_HOSTAP=$h \
         PSBOOT_LICENSE_KERNEL="Linux $(tag linux): GPL-2.0-only; https://github.com/AsahiLinux/linux/tree/$(rev linux) with $(tr '\n' ' ' < "$here/patches/series" | sed 's/ $//') of patches/, configured by psboot-aarch64.config with kernel.config" \
         PSBOOT_LICENSES=$w/licenses \
         PSBOOT_INSTALLER="${CARGO_TARGET_DIR:-$p/target}/aarch64-unknown-linux-musl/release/psboot-install" \
