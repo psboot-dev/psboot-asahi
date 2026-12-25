@@ -36,7 +36,8 @@ fedora | almalinux)
     py="$(echo /usr/lib64/python3*/site-packages/pyanaconda)"
     grep -rnE 'ksfile|automatedInstall' /usr/sbin/anaconda "$py"/startup_utils.py "$py"/kickstart.py "$py"/ui/tui/spokes/storage.py | cut -c1-200
     sed -i -E 's/(opts|options)\.ksfile and not (opts|options)\.liveinst/\1.ksfile/' /usr/sbin/anaconda "$py"/startup_utils.py
-    timeout 1100 anaconda --liveinst --text --noninteractive --kickstart /run/ks.cfg < /dev/null 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -c 12000
+    (while sleep 60; do echo "PSBOOT-TEST log $(tail -qn1 /tmp/anaconda.log /tmp/program.log | tr '\n' '|' | cut -c1-300)"; done) &
+    timeout 1000 anaconda --liveinst --text --noninteractive --kickstart /run/ks.cfg < /dev/null 2>&1 | sed -u 's/\x1b\[[0-9;?]*[a-zA-Z]//g'
     say installer exit "${PIPESTATUS[0]}"
     grep -E 'ERR|CRT|WRN' /tmp/anaconda.log | tail -25
     tail -5 /tmp/program.log ;;

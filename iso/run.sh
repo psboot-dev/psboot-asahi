@@ -45,6 +45,15 @@ chmod +x "$IN"/psboot-build-x86_64 "$IN"/psbootctl-x86_64 "$W/update"
 NATIVE=CONFIG_PSBOOT_TEST_NATIVE RUN="$W/run" UPDATER="$W/update" "$IN/psboot-build-x86_64" bundle "$W/modules" "$W/bundle"
 rel="$(cat "$W/bundle/release")"; echo "ISO bundle $rel; $(cat "$W/bundle/cmdline" 2>/dev/null)"
 ls -l "$W/bundle"
+if [ "$NAME" = endeavouros ]; then
+    # What the bundle's archive lacks for mkinitcpio's busybox initramfs: an early hook, named in its /config.
+    apt-get install -y -qq initramfs-tools-core > /dev/null
+    mkdir -p "$W/u" "$W/h/hooks"; unmkinitramfs "$initrd" "$W/u"; c="$(find "$W/u" -maxdepth 2 -name config | head -1)"; cat "$c"
+    { cat "$c"; echo 'EARLYHOOKS="psboot-kernel $EARLYHOOKS"'; } > "$W/h/config"
+    printf 'run_earlyhook() {\n    sh /usr/lib/psboot-kernel/initrd.sh\n}\n' > "$W/h/hooks/psboot-kernel"; chmod +x "$W/h/hooks/psboot-kernel"
+    (cd "$W/h" && find . -mindepth 1 | cpio -o -H newc --quiet) > "$W/hook.img"
+    python3 -c 'import sys; b=open(sys.argv[1],"rb").read(); open(sys.argv[1],"ab").write(b"\0"*(-len(b)%512)+open(sys.argv[2],"rb").read())' "$W/bundle/bundle.img" "$W/hook.img"
+fi
 python3 - "$initrd" "$W/bundle/bundle.img" "$W/live.img" <<'P'
 import sys
 a, b = (open(f, "rb").read() for f in sys.argv[1:3])
