@@ -79,7 +79,7 @@ jobs:
           for p in kernel-16k:psboot-asahi-platform kernel-16k-el10:psboot-asahi-platform-el10; do
             sudo PIN="${p%:*}" IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${p#*:}:latest" \
               SIGNER="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/pages.yml@refs/heads/main" \
-              ./bundle.sh "$r/psboot-build" "$r/psboot-install" "${p#*:}"
+              ./bundle.sh "$r/psboot-build" "$r/psboot-install" site/esp/psboot/LICENSES "${p#*:}"
           done
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: github.ref == 'refs/heads/main'

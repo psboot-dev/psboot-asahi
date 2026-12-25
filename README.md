@@ -112,7 +112,7 @@ psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboo
 `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and `update-m1n1/`'s files with
 psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io. `./bundle.sh <psboot-build>
-<psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
+<psboot-install> <psboot's LICENSES> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
 sha256 (podman, a Fedora container), with `fairydust/`'s module built for that kernel and `platform/run/`'s files in the
 system's `/run`; `PIN=kernel-16k-el10` the one for EL 10, in a CentOS Stream container. The workflow pushes them as
 `psboot-asahi-platform` and `psboot-asahi-platform-el10`, with `platform/hook`, the packages file once more as
@@ -127,5 +127,5 @@ it is merged, as its text says. The `tests` workflow checks each `*.rev` against
 
 Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (GPL-2.0 or later since 2.0.0, MIT
 before), the device trees (GPL-2.0 or MIT) and U-Boot (GPL-2.0) are built from their sources at the pinned revisions,
-which the release's `LICENSES` names. `fairydust/` is Linux's `drivers/usb/typec/tipd` with that branch's changes, at
-31f16a7e4059 (GPL-2.0).
+which the release's `LICENSES` names; a kernel bundle has its own. `fairydust/` is Linux's `drivers/usb/typec/tipd` with
+that branch's changes, at 31f16a7e4059 (GPL-2.0).
