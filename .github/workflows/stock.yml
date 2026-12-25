@@ -58,4 +58,4 @@ jobs:
       - run: |
           sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
       - if: failure()
-        run: tail -n 300 boot.log
+        run: grep -a psboot boot.log | head -n 100; tail -n 300 boot.log
