@@ -4,7 +4,8 @@
 #                            latest.zip, that ESP's files alone to update an installed one, and esp/, the same one by one with
 #                            their SHA256SUMS for psboot's own "Update psboot"; update-m1n1/m1n1.bin
 #                            (m1n1 with the logo), update-m1n1/u-boot-nodtb.bin and update-m1n1/dtbs.bin (the device
-#                            trees, one after the other), update-m1n1's M1N1=, U_BOOT= and DTBS=;
+#                            trees, one after the other), update-m1n1's M1N1=, U_BOOT= and DTBS=, and
+#                            update-m1n1/LICENSES, their licences, sources and the licences' texts;
 #                            SHA256SUMS of all these
 # KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
@@ -121,6 +122,33 @@ cat "$w/m1n1/build/m1n1.bin" "$w/logo" > "$site/update-m1n1/m1n1.bin"
 cp "$u/u-boot-nodtb.bin" "$site/update-m1n1/"
 cat "$w/dtb"/*.dtb > "$site/update-m1n1/dtbs.bin"
 cat "$site/update-m1n1/m1n1.bin" "$site/update-m1n1/dtbs.bin" "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
+# What those three hold: the licence of each and where its source is, and the texts the licences ask to be given with
+# the binaries, m1n1's own files. Its LICENSE is the GPL's text, U-Boot's and Linux's too: a build stops when m1n1's
+# licence is another again (MIT until 1.9.9).
+for text in 'GNU GENERAL PUBLIC LICENSE' 'Version 2, June 1991'; do
+    grep -q "$text" "$w/m1n1/LICENSE" ||
+        { echo "m1n1 $(tag m1n1): LICENSE is not the GPL version 2: the lines of LICENSES below are wrong" >&2 && exit 1; }
+done
+{
+    echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo"
+    echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch"
+    echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd"
+} > "$w/boot.licenses"
+(
+    cd "$w/m1n1"
+    for f in LICENSE LICENSE.MIT 3rdparty_licenses/*; do
+        # m1n1 has the GPL's text twice.
+        case $f in 3rdparty_licenses/*GPL-2*) continue ;; esac
+        printf '\n==> m1n1 %s: %s <==\n\n' "$(tag m1n1)" "$f"
+        cat "$f"
+    done
+) > "$w/boot.texts"
+{
+    echo "What update-m1n1/'s files hold, the licence of each and where its source is. build.sh of"
+    echo "https://github.com/${GITHUB_REPOSITORY:-$owner/psboot-asahi}/tree/$(git -C "$here" rev-parse HEAD 2>/dev/null || echo main) makes them."
+    echo
+    cat "$w/boot.licenses" "$w/boot.texts"
+} > "$site/update-m1n1/LICENSES"
 
 # psboot on the Asahi kernel with patches/series: psboot's config, with kernel.config's options.
 if [ -z "${PSBOOT:-}" ]; then
@@ -154,11 +182,7 @@ if [ -z "${PSBOOT:-}" ]; then
     # boot logo too, where m1n1 draws it: U-Boot gives none.
     (cd "$p" && FEATURES=install sh build/install.sh aarch64)
     # LICENSES names this kernel and what boot.bin holds.
-    {
-        echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo (m1n1/boot.bin)"
-        echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch (m1n1/boot.bin)"
-        echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd (m1n1/boot.bin)"
-    } > "$w/licenses"
+    sed 's|$| (m1n1/boot.bin)|' "$w/boot.licenses" > "$w/licenses"
     FEATURES=install WITH=bt,keymap,net,pad,wifi,https,install,logo HOSTAP=$h \
         PSBOOT_LICENSE_KERNEL="Linux $(tag linux): GPL-2.0-only; https://github.com/AsahiLinux/linux/tree/$(rev linux) with $(tr '\n' ' ' < "$here/patches/series" | sed 's/ $//') of patches/, configured by psboot-aarch64.config with kernel.config" \
         PSBOOT_LICENSES=$w/licenses \
@@ -168,6 +192,8 @@ if [ -z "${PSBOOT:-}" ]; then
     PSBOOT=$w/out/psboot-aarch64.zip
 fi
 unzip -q "$PSBOOT" -d "$w/esp"
+# The texts of what boot.bin holds, after psboot's own.
+[ ! -f "$w/esp/psboot/LICENSES" ] || cat "$w/boot.texts" >> "$w/esp/psboot/LICENSES"
 # For machines without UEFI: here U-Boot is in boot.bin.
 rm -f "$w/esp/psboot/uboot-shim"
 

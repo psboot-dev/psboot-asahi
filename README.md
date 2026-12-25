@@ -45,6 +45,8 @@ A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, from
 [update-m1n1/dtbs.bin](https://asahi.psboot.dev/update-m1n1/dtbs.bin), the device trees here, or its own kernel's; all are in
 `SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main),
 with `psboot.efi` and its plugins, which images take for `psbootctl update`.
+[update-m1n1/LICENSES](https://asahi.psboot.dev/update-m1n1/LICENSES) names the licence and source of each of the three
+and has the licences' texts; the artifact has the release's `LICENSES`, which is `psboot/LICENSES` on the ESP.
 "Update psboot" and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
 
 ## Installing Linux

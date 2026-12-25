@@ -105,6 +105,8 @@ jobs:
           cp site/update-m1n1/*.bin "$a/"
           cp site/esp/EFI/BOOT/BOOTAA64.EFI "$a/psboot.efi"
           find site/esp/psboot -name '*.psb' -exec cp {} "$a/" \;
+          # The release's: what psboot.efi and the three above hold, their licences and sources, and the texts.
+          cp site/esp/psboot/LICENSES "$a/"
           cd "$a"
           push "$image" ./*
           # The kernel bundle, which psboot-install kernel takes (latest by default).
