@@ -33,9 +33,9 @@ fedora | almalinux)
     anaconda --help 2>/dev/null | grep -E '^ +--(liveinst|text|cmdline|noninteractive|kickstart|nosave)'
     # A live anaconda reads no --kickstart: only its defaults, or as said here.
     cp /run/ks.cfg /usr/share/anaconda/interactive-defaults.ks
-    grep -n 'opts.ksfile\|automatedInstall' /usr/sbin/anaconda
-    sed -i 's/opts.ksfile and not opts.liveinst/opts.ksfile/' /usr/sbin/anaconda
-    ls /run/install 2>&1
+    py="$(echo /usr/lib64/python3*/site-packages/pyanaconda)"
+    grep -rnE 'ksfile|automatedInstall' /usr/sbin/anaconda "$py"/startup_utils.py "$py"/kickstart.py "$py"/ui/tui/spokes/storage.py | cut -c1-200
+    sed -i -E 's/(opts|options)\.ksfile and not (opts|options)\.liveinst/\1.ksfile/' /usr/sbin/anaconda "$py"/startup_utils.py
     timeout 1100 anaconda --liveinst --text --noninteractive --kickstart /run/ks.cfg < /dev/null 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -c 12000
     say installer exit "${PIPESTATUS[0]}"
     grep -E 'ERR|CRT|WRN' /tmp/anaconda.log | tail -25
