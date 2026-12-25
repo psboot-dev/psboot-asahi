@@ -1,17 +1,31 @@
 #!/bin/sh
-# The Asahi kernel bundle (README): Fedora Asahi Remix's kernel-16k (the @asahi/kernel copr) as psboot's kernel bundle
-# (`psboot-build bundle`), which psboot boots for an image whose kernel is not an Asahi one (no CONFIG_DRM_ASAHI),
-# with the ESP's vendorfw/firmware.cpio (the Mac's own firmware) after it, and psboot-install as its updater.
-# Usage: ./bundle.sh <psboot-build> <psboot-install, aarch64> <out>   the kernel-16k of kernel-16k.rev
-#        ./bundle.sh newest                                          kernel-16k.rev for the copr's newest, on stdout
-# kernel-16k.rev: sha256sum's lines for the five RPMs, whose names carry the version; kernel-16k-devel builds fairydust/,
-#                 the USB-C displays' module (README), and is not in the bundle.
+# The Asahi kernel bundles (README): a copr's kernel-16k as psboot's kernel bundle (`psboot-build bundle`), which psboot
+# boots for an image whose kernel is not an Asahi one (no CONFIG_DRM_ASAHI), with the ESP's vendorfw/firmware.cpio (the
+# Mac's own firmware) after it, and psboot-install as its updater.
+# Usage: ./bundle.sh <psboot-build> <psboot-install, aarch64> <out>   the kernel-16k of $PIN.rev
+#        ./bundle.sh newest                                          $PIN.rev for the copr's newest, on stdout
+# PIN=kernel-16k        Fedora Asahi Remix's, the @asahi/kernel copr (default)
+#     kernel-16k-el10   the CentOS Hyperscale SIG's, built on and for EL 10: modules an EL system builds are of its
+#                       compiler
+# $PIN.rev: sha256sum's lines for the five RPMs, whose names carry the version; kernel-16k-devel builds fairydust/,
+#           the USB-C displays' module (README), and is not in the bundle.
 # rpm-sysext.rev: "<tag> <sha256>" of the rpm-sysext-aarch64 of a release of it, beside the bundle with the packages file,
 #                 for platform/hook to make the layer with (README).
-# FEDORA=<release>   the copr's Fedora (default 45); PODMAN=<podman> (default podman)
-# The copr signs with one key, known here by its fingerprint: the host that serves the packages serves the key too.
-key=9E4DF9135D39DDFFC77B514EB2D8704E00C08EA0
+# PODMAN=<podman> (default podman)
 set -eu
+kernel=${PIN:-kernel-16k}
+# A copr signs with one key, known here by its fingerprint: the host that serves the packages serves the key too.
+case $kernel in
+    kernel-16k)
+        copr=@asahi/kernel chroot=fedora-45-aarch64 base=quay.io/fedora/fedora:45
+        key=9E4DF9135D39DDFFC77B514EB2D8704E00C08EA0
+        ;;
+    kernel-16k-el10)
+        copr=@centoshyperscale/asahi chroot=epel-10-aarch64 base=quay.io/centos/centos:stream10
+        key=FCE54D969DF483FB28A5F31FE2492C6E912BE864
+        ;;
+    *) echo "no such PIN: $kernel" >&2 && exit 1 ;;
+esac
 here=$(cd "$(dirname "$0")" && pwd)
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
@@ -22,18 +36,18 @@ else
     build=$(realpath "$1")
     installer=$(realpath "$2")
     out=$(realpath -m "$3")
-    [ -f "$here/kernel-16k.rev" ] || { echo "kernel-16k.rev is missing: the bump workflow writes it" >&2 && exit 1; }
-    cp "$here/kernel-16k.rev" "$w/"
+    cp "$here/$kernel.rev" "$w/rev"
 fi
 
 # Its output on stderr: stdout is newest's lines alone.
-${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -e KEY="$key" -v "$w:/out" -v "$here/fairydust:/fairydust:ro" "quay.io/fedora/fedora:${FEDORA:-45}" sh -euc '
-    dnf -y -q install cpio curl elfutils-libelf-devel gcc gnupg2 kmod make >/dev/null
-    copr=https://download.copr.fedorainfracloud.org/results/@asahi/kernel
+${PODMAN:-podman} run --rm --arch arm64 -e NEWEST="$newest" -e COPR="$copr" -e CHROOT="$chroot" -e KEY="$key" \
+    -v "$w:/out" -v "$here/fairydust:/fairydust:ro" "$base" sh -euc '
+    dnf -y -q install cpio curl dnf-plugins-core elfutils-libelf-devel findutils gawk gcc gnupg2 kmod make >/dev/null
+    copr=https://download.copr.fedorainfracloud.org/results/$COPR
     cat > /etc/yum.repos.d/asahi-kernel.repo <<EOF
 [asahi-kernel]
-name=Fedora Asahi Remix kernel copr
-baseurl=$copr/fedora-\$releasever-\$basearch/
+name=$COPR
+baseurl=$copr/$CHROOT/
 EOF
     mkdir /tmp/rpms /out/k && cd /tmp/rpms
     if [ -n "$NEWEST" ]; then
@@ -45,8 +59,8 @@ EOF
             [ -e "kernel-16k-$n-$v" ] || { echo "kernel-16k-$n is not at kernel-16k-core-$v" >&2 && exit 1; }
         done
     else
-        dnf -q download --repo asahi-kernel $(sed "s/^[0-9a-f]*  \(.*\)\.rpm$/\1/" /out/kernel-16k.rev)
-        sha256sum --quiet -c /out/kernel-16k.rev
+        dnf -q download --repo asahi-kernel $(sed "s/^[0-9a-f]*  \(.*\)\.rpm$/\1/" /out/rev)
+        sha256sum --quiet -c /out/rev
     fi
     ls
     # dnf checks signatures in a transaction, not on a download: each package against the copr key, before cpio.
@@ -88,9 +102,9 @@ for o in ARCH_APPLE=y ARM64_16K_PAGES=y KEXEC_FILE=y DRM_ASAHI NVME_APPLE APPLE_
     case $o in
         *=*) grep -qx "CONFIG_$o" "$config" ;;
         *) grep -qE "^CONFIG_$o=(y|m)$" "$config" ;;
-    esac || { echo "kernel-16k $v: no CONFIG_$o" >&2 && exit 1; }
+    esac || { echo "$kernel $v: no CONFIG_$o" >&2 && exit 1; }
 done
-[ -s "$w/modules/$v/modules.dep" ] || { echo "kernel-16k $v: no modules.dep" >&2 && exit 1; }
+[ -s "$w/modules/$v/modules.dep" ] || { echo "$kernel $v: no modules.dep" >&2 && exit 1; }
 
 # Beside the kernel, by these names, in the bundle's list of files.
 mkdir "$w/files"

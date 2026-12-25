@@ -4,7 +4,7 @@ name: stock
 
 on:
   pull_request:
-    paths: [bundle.sh, kernel-16k.rev, psboot.rev, rpm-sysext.rev, "fairydust/**", "platform/**", "tests/stock-boot*", .github/workflows/stock.yml]
+    paths: [bundle.sh, "kernel-16k*.rev", psboot.rev, rpm-sysext.rev, "fairydust/**", "platform/**", "tests/stock-boot*", .github/workflows/stock.yml]
   workflow_dispatch:
 
 concurrency:
@@ -23,17 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image:
-          - quay.io/fedora/fedora-bootc:45
-          - quay.io/almalinuxorg/almalinux-bootc:10-kitten
-          - ghcr.io/ublue-os/bluefin:lts
-        backend: [ostree]
-        # Not Bluefin LTS: bootc's composefs backend refuses its kernel-uki-virt, a UKI without a composefs digest.
+        # Each on the bundle an install gives it. Not Bluefin LTS on composefs: bootc's backend refuses its
+        # kernel-uki-virt, a UKI without a composefs digest.
         include:
-          - image: quay.io/fedora/fedora-bootc:45
-            backend: composefs
-          - image: ghcr.io/psboot-dev/almalinux-gnome-bootc:10-kitten
-            backend: composefs
+          - { image: "quay.io/fedora/fedora-bootc:45", backend: ostree, pin: kernel-16k }
+          - { image: "quay.io/fedora/fedora-bootc:45", backend: composefs, pin: kernel-16k }
+          - { image: "quay.io/almalinuxorg/almalinux-bootc:10-kitten", backend: ostree, pin: kernel-16k-el10 }
+          - { image: "ghcr.io/psboot-dev/almalinux-gnome-bootc:10-kitten", backend: composefs, pin: kernel-16k-el10 }
+          - { image: "ghcr.io/ublue-os/bluefin:lts", backend: ostree, pin: kernel-16k-el10 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tools
@@ -54,7 +51,7 @@ jobs:
           sudo chmod -R a+rx psboot
           echo "RUNTIME=$i/psboot-install-runtime@$(sudo skopeo inspect --raw "docker://$i/psboot-install-runtime:latest" |
             sha256sum | sed 's/ .*//;s/^/sha256:/')" >> "$GITHUB_ENV"
-          sudo ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
+          sudo PIN=${{ matrix.pin }} ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
       - run: |
           sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
       - if: failure()
