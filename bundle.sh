@@ -137,6 +137,8 @@ for text in 'Apache License' 'GNU GENERAL PUBLIC LICENSE' 'crates/sigstore'; do
     grep -q "$text" "$w/files/LICENSES" || { echo "$licenses: no \"$text\", of psboot-install or the kernel" >&2 && exit 1; }
 done
 
-NATIVE=CONFIG_DRM_ASAHI ESP=vendorfw/firmware.cpio RUN=$here/platform/run UPDATER=$installer \
-    FILES="$w/files/sysext-packages.toml $w/files/hook $w/files/rpm-sysext $w/files/LICENSES" "$build" bundle "$w/modules" "$out"
+PSBOOT_BUNDLE_NATIVE=CONFIG_DRM_ASAHI PSBOOT_BUNDLE_ESP=vendorfw/firmware.cpio PSBOOT_BUNDLE_RUN=$here/platform/run \
+    PSBOOT_BUNDLE_UPDATER=$installer \
+    PSBOOT_BUNDLE_FILES="$w/files/sysext-packages.toml $w/files/hook $w/files/rpm-sysext $w/files/LICENSES" \
+    "$build" bundle "$w/modules" "$out"
 chmod 0755 "$out/hook" "$out/rpm-sysext"
