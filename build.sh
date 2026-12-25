@@ -174,6 +174,8 @@ if [ -z "${PSBOOT:-}" ]; then
         cat "$here/install.conf"
         echo "update=$REPO_BASE/esp"
         echo "kernel=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi-platform:latest"
+        # Who signs it there (pages.yml): an install takes no other.
+        echo "signer=https://github.com/$owner/psboot-asahi/.github/workflows/pages.yml@refs/heads/main"
         # bundle.sh's NATIVE: an install without the network knows an image with an Asahi kernel.
         echo "native=CONFIG_DRM_ASAHI"
     } > "$w/install.conf"

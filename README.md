@@ -79,7 +79,8 @@ it to one of those images.
 An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on Fedora Asahi Remix's
 kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its
 `/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install from bootc" puts it
-there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. What is not the
+there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Both take it
+only as `pages.yml` on main signed it (cosign, without a key). What is not the
 kernel's (the speakers' speakersafetyd and asahi-audio, the Touch Bar's tiny-dfr, the battery's charge limit, on EL Mesa
 with the GPU's driver) is packages the image does not have: the bundle names them, and where they come from, in
 `sysext-packages.d/50-psboot-asahi.toml` for [rpm-sysext](https://github.com/eseiker/rpm-sysext) (0.7.0 or later), which
