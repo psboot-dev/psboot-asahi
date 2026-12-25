@@ -6,10 +6,12 @@ k="$(uname -r)"
 say "uname $k, by ${SUDO_USER:-nobody}, state $(cat /tmp/state)"
 say "root $(findmnt -n -o SOURCE,FSTYPE,OPTIONS / | cut -c1-90)"
 systemctl list-units --failed --no-legend --plain | sed 's/^/PROTO-IN failed /'
-[ "$1" != own ] || exit 0
+say "time $(systemd-analyze | head -1)"
+systemd-analyze blame --no-pager | head -6 | sed 's/^/PROTO-IN blame /'
+journalctl -b -k -o short-monotonic | awk -F'[][]' '{ t = $2 + 0; if (t - p > 4) print p " to " t ":" $3; p = t }' | head -5 | cut -c1-160 | sed 's/^/PROTO-IN gap /'
 say "modules $(findmnt -n -o SOURCE -T "/usr/lib/modules/$k"); all: $(cd /usr/lib/modules && echo *)"
 say "user $(id "$SUDO_USER"); root's password $(passwd -S root | cut -d' ' -f2)"
-say "host $(hostname), zone $(timedatectl show -p Timezone --value), date $(date +%z)"
+say "host $(cat /proc/sys/kernel/hostname), zone $(timedatectl show -p Timezone --value), date $(date +%z)"
 localectl | sed 's/^ */PROTO-IN localectl /'
 say "locale there: $(locale -a | grep -i de_DE | tr '\n' ' ') $(LC_ALL=de_DE.UTF-8 date +%A 2>&1)"
 say "network $(ip -4 -br addr show scope global | tr -s ' ' | tr '\n' ' ') $(getent hosts deb.debian.org | head -1)"

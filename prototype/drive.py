@@ -51,6 +51,8 @@ def press(key): monitor("send-key", keys=[{"type": "qcode", "data": key}]); time
 def shot(to): monitor("screendump", filename=f"{out}.ppm"); time.sleep(1); subprocess.run(["convert", f"{out}.ppm", "-resize", "1024x", "-quality", "50", to])
 def main():
     t = time.time()
+    for mark in (r"psboot: booting ", r"Command line: root=UUID", r"Finished .*[Ss]witch.*[Rr]oot|initrd-switch-root|Switching root"):
+        print(f"PROTO-BOOT {mark[:24]!r} {'after %.0f s' % (time.time() - t) if until(mark, 100) else 'not seen'}", flush=True)
     if not until(r"login: ?$", 300): return "no login prompt"
     print(f"PROTO-BOOT login prompt after {time.time() - t:.0f} s", flush=True)
     for _ in range(3):
@@ -63,8 +65,11 @@ def main():
         if until(r"READY-42", 30, at): break
     else: return "not logged in"
     print("PROTO-BOOT logged in by the password", flush=True)
-    at = len(seen)
-    send(f"echo '{password}' | sudo -S bash /run/psboot-test.sh {kind}; echo END-$((6*7))")
+    at = first = len(seen)
+    # The bundle puts check.sh in /run: without it, on the distribution's own kernel, there is none.
+    what = "bash /run/psboot-test.sh " + kind if kind != "own" else \
+        'sh -c "echo PROTO-IN uname \\$(uname -r), by \\$SUDO_USER, \\$(systemctl is-system-running --wait), modules \\$(wc -l < /proc/modules), \\$(findmnt -n -o SOURCE,FSTYPE /)"'
+    send(f"echo '{password}' | sudo -S {what}; echo END-$((6*7))")
     done = until(r"END-42", 600, at)
     print("\n".join(l for l in clean(seen[at:]).split("\n") if "PROTO-IN" in l), flush=True)
     if kind == "desktop":
@@ -78,7 +83,7 @@ def main():
         until(r"END2-42", 20, at)
         print("\n".join(l for l in clean(seen[at:]).split("\n") if l.startswith("PROTO-IN")), flush=True)
     if not done: return "check.sh did not end"
-    if f"uname {want}," not in clean(seen[at:]): return f"not on {want}"
+    if f"uname {want}," not in clean(seen[first:]): return f"not on {want}"
     send(f"echo '{password}' | sudo -S systemctl poweroff")
     until("(?!)", 90)
     if q.poll() is None: return "no poweroff"

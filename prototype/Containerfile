@@ -10,12 +10,16 @@ RUN dnf -y install --setopt=install_weak_deps=False debootstrap debian-keyring u
         pacman archlinux-keyring arch-install-scripts distribution-gpg-keys policycoreutils && \
     dnf clean all && rm -rf /var/cache/* /var/log/* /usr/share/doc /usr/share/man /usr/share/locale
 
+# Python's library is there for libunbound, which wget2's gnutls-dane links: nothing here runs it.
+FROM lean AS trim
+RUN rm -rf /usr/lib64/python3.* /usr/lib/python3.* /usr/share/python-wheels
+
 # With mmdebstrap, to compare.
-FROM lean AS full
+FROM trim AS full
 RUN dnf -y install --setopt=install_weak_deps=False apt gnupg2 'perl(English)' 'perl(Getopt::Long)' 'perl(Pod::Usage)' \
         'perl(File::Copy)' 'perl(File::Path)' 'perl(File::Temp)' 'perl(File::Basename)' 'perl(File::Find)' 'perl(Cwd)' 'perl(Fcntl)' \
         'perl(List::Util)' 'perl(POSIX)' 'perl(Carp)' 'perl(Term::ANSIColor)' 'perl(Socket)' 'perl(Time::HiRes)' 'perl(Math::BigInt)' \
-        'perl(Text::ParseWords)' 'perl(Digest::SHA)' 'perl(version)' 'perl(FindBin)' 'perl(IPC::Open3)' 'perl(Time::Local)' 'perl(Errno)' && \
+        'perl(Text::ParseWords)' 'perl(Digest::SHA)' 'perl(version)' 'perl(FindBin)' 'perl(IPC::Open3)' 'perl(Time::Local)' 'perl(Errno)' perl-ph && \
     dnf clean all && rm -rf /var/cache/* /var/log/* /usr/share/doc /usr/share/man /usr/share/locale
 # Fedora has no mmdebstrap: Debian's own package of it, one Perl file, fetched by apt with Debian's keys.
 RUN mkdir -p /tmp/a/etc /tmp/a/state/lists/partial /tmp/a/cache/archives/partial && cd /tmp/a && touch state/status && \

@@ -15,14 +15,14 @@ for f in psboot-x86_64.efi psboot-build-x86_64 psbootctl-x86_64 psboot-stub-x86_
     echo "${d#sha256:}  $f" | sha256sum -c
 done
 podman pull -q quay.io/fedora/fedora-bootc:44 &
-for t in base lean full; do podman build -q --target $t -t localhost/$t "$HERE"; done
+for t in base lean trim full; do podman build -q --target $t -t localhost/$t "$HERE"; done
 r() { local i=$1; shift; podman run --rm "localhost/$i" "$@"; }
 for t in base lean full; do r $t rpm -qa --qf '%{SIZE} %{NAME}-%{VERSION}-%{RELEASE}\n' | sort > /var/tmp/$t.list; done
 echo "--- lean adds"; comm -13 /var/tmp/base.list /var/tmp/lean.list | sort -rn
 echo "--- full adds"; comm -13 /var/tmp/lean.list /var/tmp/full.list | sort -rn
 echo "--- python is for"; r lean sh -c 'rpm -e --test python3-libs; rpm -q --whatrequires "python(abi)" /usr/bin/python3' || :
 r full mmdebstrap --version || :
-for t in base lean; do
+for t in base lean trim; do
     id="$(podman create localhost/$t)"
     podman export "$id" | zstd -q -T0 -19 > /var/tmp/t.zst
     echo "PROTO runtime $t: tar.zst $(stat -c %s /var/tmp/t.zst)"
