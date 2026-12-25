@@ -55,12 +55,13 @@ def calamares():
     key("alt", "n"); time.sleep(5); shot("summary")
     key("alt", "i"); time.sleep(4); shot("sure"); key("alt", "i"); time.sleep(20); shot("installing")
 steps = [x.split("=", 1) for x in os.environ.get("STEPS", "").split(";") if x]
-t0 = last = time.time(); done = set(); at = 0
+t0 = last = stepped = time.time(); done = set(); at = 0
 while q.poll() is None and time.time() - t0 < int(limit):
     time.sleep(1); s = said()
     if steps and steps[0][0] in open(f"{out}.log", errors="replace").read():
-        what, keys = steps.pop(0); time.sleep(3); shot(what)
+        what, keys = steps.pop(0); stepped = time.time(); time.sleep(3); shot(what)
         for k in keys.split(): key(k); time.sleep(0.6)
+    if (steps or os.environ.get('STEPS') and 'PSBOOT-TEST' not in s) and time.time() - stepped > 240: print('STUCK before', steps[:1]); break
     if len(s) > at: sys.stdout.write(s[at:]); sys.stdout.flush(); at = len(s)
     if "SHOT" in s and "s" not in done: done.add("s"); shot("desktop"); last = time.time()
     if "CALAMARES" in s and "c" not in done: done.add("c"); calamares(); last = time.time()
