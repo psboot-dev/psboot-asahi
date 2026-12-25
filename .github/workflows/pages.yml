@@ -77,6 +77,7 @@ jobs:
         run: |
           r=psboot/target/aarch64-unknown-linux-musl/release
           sudo IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:latest" \
+            SIGNER="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/pages.yml@refs/heads/main" \
             ./bundle.sh "$r/psboot-build" "$r/psboot-install" bundle
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: github.ref == 'refs/heads/main'
