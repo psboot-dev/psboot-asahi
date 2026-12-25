@@ -84,10 +84,11 @@ only as `pages.yml` on main signed it (cosign, without a key). What is not the
 kernel's (the speakers' speakersafetyd and asahi-audio, the Touch Bar's tiny-dfr, the battery's charge limit, on EL Mesa
 with the GPU's driver) is packages the image does not have: the bundle names them, and where they come from, in
 `sysext-packages.d/50-psboot-asahi.toml` for [rpm-sysext](https://github.com/eseiker/rpm-sysext) (0.7.0 or later), which
-makes a layer of them over the image. The bundle's artifact has it too, for an installer to do so before the first boot;
-on a system that is there, `sudo rpm-sysext self-install` and a restart, and it does so once there is a network. A
-server image (fedora-bootc, almalinux-bootc, centos-bootc) comes without Wi-Fi and needs a wired adapter for that.
-AlmaLinux 10.3 has no LLVM for that Mesa and stays without the GPU; CentOS Stream 10 and AlmaLinux Kitten have it.
+makes a layer of them over the image. The bundle's `hook` (`platform/hook`) has it done: for a new install before the
+first boot, or on a system that is there by `sudo /var/lib/psboot/kernel/hook setup /`, after a restart and once there
+is a network. A server image (fedora-bootc, almalinux-bootc, centos-bootc) comes without Wi-Fi and needs a wired adapter
+for that. AlmaLinux 10.3 has no LLVM for that Mesa and stays without the GPU; CentOS Stream 10 and AlmaLinux Kitten have
+it.
 
 ## Displays on USB-C
 
@@ -111,9 +112,9 @@ between runs. The `pages` workflow builds it on main and publishes it on GitHub 
 psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io. `./bundle.sh <psboot-build>
 <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
 sha256 (podman, a Fedora container), with `fairydust/`'s module built for that kernel and `platform/run/`'s files in the
-system's `/run`. The workflow pushes it as `psboot-asahi-platform`, with the packages file once more as
-`sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh` (the
-`stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
+system's `/run`. The workflow pushes it as `psboot-asahi-platform`, with `platform/hook`, the packages file once more
+as `sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh`
+(the `stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
 newest of each `*.rev` in its own pull request; one that changes what a Mac boots or installs is tried on a Mac before
 it is merged, as its text says. The `tests` workflow checks each `*.rev` against what it pins, and that
 `.github/bump-pr.sh` and `.github/changes.sh`, the same in psboot's four repositories, are those

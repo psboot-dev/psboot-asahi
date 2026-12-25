@@ -66,7 +66,7 @@ printf '%s\n' '[Unit]' After=multi-user.target '[Service]' Type=oneshot 'ExecSta
 ln -s ../stock-boot.service "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi-user.target.wants/"
 (cd "$W/t" && find . -mindepth 1 | cpio -o -H newc -R 0:0 --quiet) | zstd -q >>"$kernel/bundle.img"
 # As psboot-install has it done, before the first boot.
-"$BUNDLE/rpm-sysext" offline "$W/m" --platform "$BUNDLE/sysext-packages.toml"
+"$BUNDLE/hook" install "$W/m"
 for e in "$entries"/*.conf; do
     # No first user is asked for: nobody answers.
     sed -i 's/^options .*/& console=ttyAMA0 systemd.firstboot=no/' "$e"
