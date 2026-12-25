@@ -81,4 +81,9 @@ rm -rf "$W/modules" "$W/platform"
 export OVMF=/usr/share/OVMF/OVMF_CODE_4M.fd
 python3 "$HERE/drive.py" "$NAME" "$KIND" "$rel" "$W/disk.img" "$IN/psboot-x86_64.efi" "$OUT/bundle" "" || bad=1
 [ "$KIND" = desktop ] || python3 "$HERE/drive.py" "$NAME" own "$own" "$W/disk.img" "$IN/psboot-x86_64.efi" "$OUT/own" "psboot.kernel=entry" || bad=1
+if [ "$NAME-$KIND" = fedora-minimal ]; then
+    # Where its first boot's 45 s go: the bundle again, then without a swap in zram.
+    python3 "$HERE/drive.py" "$NAME" own "$rel" "$W/disk.img" "$IN/psboot-x86_64.efi" "$OUT/again" "" || bad=1
+    python3 "$HERE/drive.py" "$NAME" own "$rel" "$W/disk.img" "$IN/psboot-x86_64.efi" "$OUT/nozram" "systemd.zram=0" || bad=1
+fi
 exit $bad

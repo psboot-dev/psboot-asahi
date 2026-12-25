@@ -227,6 +227,8 @@ in_t() { chroot "$T" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
 # What the package manager may have written over, and what only a system that is there takes.
 before "$T"
 echo "$NEW_HOST" > "$T/etc/hostname"
+# Debian's sudo looks its host's name up, and has no nss-myhostname.
+printf '127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n127.0.1.1 %s\n' "$NEW_HOST" > "$T/etc/hosts"
 tr -d - < /proc/sys/kernel/random/uuid > "$T/etc/machine-id"
 wheel=wheel
 case "$NAME" in
@@ -236,6 +238,9 @@ debian | ubuntu)
     in_t update-locale "LANG=$NEW_LANG"
     ;;
 arch)
+    # Its kernel's file names never change: one entry does for every update.
+    mkdir -p "$T/boot/loader/entries"
+    printf 'title Arch Linux\nsort-key arch\nlinux /vmlinuz-linux\ninitrd /initramfs-linux.img\noptions %s\n' "$cmdline" > "$T/boot/loader/entries/arch.conf"
     echo "$NEW_LANG UTF-8" >> "$T/etc/locale.gen"
     in_t locale-gen | tail -1
     echo '%wheel ALL=(ALL:ALL) ALL' > "$T/etc/sudoers.d/10-wheel"

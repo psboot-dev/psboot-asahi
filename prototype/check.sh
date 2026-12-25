@@ -9,6 +9,8 @@ systemctl list-units --failed --no-legend --plain | sed 's/^/PROTO-IN failed /'
 say "time $(systemd-analyze | head -1)"
 systemd-analyze blame --no-pager | head -6 | sed 's/^/PROTO-IN blame /'
 journalctl -b -k -o short-monotonic | awk -F'[][]' '{ t = $2 + 0; if (t - p > 4) print p " to " t ":" $3; p = t }' | head -5 | cut -c1-160 | sed 's/^/PROTO-IN gap /'
+journalctl -b -o short-monotonic --no-hostname | grep -iE 'timed out|zram|dependency failed|expired' | head -12 | cut -c1-190 | sed 's/^/PROTO-IN slow /'
+say "swap $(swapon --show=NAME,SIZE --noheadings | tr '\n' ' '), zram $(cd /sys/module && ls -d zram 2>&1)"
 say "modules $(findmnt -n -o SOURCE -T "/usr/lib/modules/$k"); all: $(cd /usr/lib/modules && echo *)"
 say "user $(id "$SUDO_USER"); root's password $(passwd -S root | cut -d' ' -f2)"
 say "host $(cat /proc/sys/kernel/hostname), zone $(timedatectl show -p Timezone --value), date $(date +%z)"
