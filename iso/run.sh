@@ -65,7 +65,8 @@ open(sys.argv[3], "wb").write(a + b"\0" * (-len(a) % 512) + b)
 P
 if [ -n "${M2:-}" ]; then
     drive "$W/disk.img" 40G
-    l="$(inner "$W/disk.img")"; sgdisk -o "$l" > /dev/null; losetup -d "$l"
+    # As a PS5's: ps5-install's root and ESP, then made plain.
+    "$PS5" --disk "$W/disk.img" init --yes; "$PS5" --disk "$W/disk.img" plain --yes
     was="$(guards "$W/disk.img")"
 else
     truncate -s 40G "$W/disk.img"

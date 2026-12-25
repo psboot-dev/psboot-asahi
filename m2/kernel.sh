@@ -3,10 +3,9 @@
 set -euo pipefail
 HERE=$(realpath "$(dirname "$0")") OUT=$(realpath -m "$1") S=/var/tmp/k
 mkdir -p "$OUT" $S
-git clone -q --depth 1 https://github.com/psboot-dev/psboot-ps5 $S/ps5
+git init -q $S/ps5; git -C $S/ps5 fetch -q --depth 1 https://github.com/psboot-dev/psboot-ps5 "$(cat "$HERE/ps5.rev")"; git -C $S/ps5 checkout -q FETCH_HEAD
 bash $S/ps5/kernel/source.sh $S/src > /dev/null
 cd $S/src/linux
-git apply "$HERE/m2.patch"
 rm .config
 make -s x86_64_defconfig kvm_guest.config
 scripts/kconfig/merge_config.sh -m .config "$HERE/config" > /dev/null

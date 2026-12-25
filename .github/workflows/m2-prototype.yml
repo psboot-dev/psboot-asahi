@@ -1,4 +1,4 @@
-# Throwaway, never for main: a PS5's M.2 SSD as a plain disk to a distribution's own installer.
+# Throwaway, never for main: a PS5's M.2 SSD made a plain disk by ps5-install, for a distribution's own installer.
 name: m2-prototype
 on:
   push:
@@ -9,19 +9,32 @@ concurrency:
   group: m2-prototype
   cancel-in-progress: true
 jobs:
-  menu:
-    strategy:
-      fail-fast: false
-      matrix: {name: [fedora, almalinux]}
+  m2:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: work/in
           key: classic-prototype-${{ hashFiles('prototype/Containerfile', 'prototype/repos/**', 'prototype/pacman.conf', 'prototype/prepare.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kernel
+        with:
+          path: work/kernel
+          key: m2-kernel-${{ hashFiles('m2/ps5.rev', 'm2/config', 'm2/kernel.sh') }}
       - run: |
-          sh iso/apt.sh install qemu-system-x86 qemu-utils ovmf zstd cpio imagemagick gdisk mtools dosfstools jq
+          sh iso/apt.sh install qemu-system-x86 qemu-utils ovmf zstd cpio btrfs-progs xfsprogs lvm2 imagemagick genisoimage \
+            gdisk parted busybox-static flex bison bc libelf-dev libssl-dev musl-tools
           sudo chmod 666 /dev/kvm; ls work/in
-      - run: sudo PR=202 bash iso/menu.sh work/in work/out ${{ matrix.name }}
+      - run: bash m2/ps5-install.sh work/bin
+      - if: steps.kernel.outputs.cache-hit != 'true'
+        run: bash m2/kernel.sh work/kernel
+      - if: steps.kernel.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: work/kernel
+          key: ${{ steps.kernel.outputs.cache-primary-key }}
+      - run: sudo bash m2/compat.sh work/kernel
+      - run: sudo bash m2/convert.sh work/kernel work/bin/ps5-install
+      - run: sudo M2=work/kernel PS5=$PWD/work/bin/ps5-install bash iso/run.sh fedora work/in work/out
