@@ -74,8 +74,8 @@ fi
 mount -o "$opts" "$PART" "$T"
 mkdir -p "$T/etc" "$T/var/tmp" "$T/var/cache"
 chmod 1777 "$T/var/tmp"
-# Whatever a program here puts in a temporary directory goes to the disk.
-export TMPDIR="$T/var/tmp"
+# No TMPDIR: the packages' scripts inherit it, and in the root that directory has another path.
+unset TMPDIR
 phase mkfs
 
 # What the packages' scripts read when they make the initramfs and the entry: before the packages.
@@ -158,7 +158,7 @@ deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://security.d
         sources="deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu resolute main universe
 deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu resolute-updates main universe
 deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://security.ubuntu.com/ubuntu resolute-security main universe"
-        include=linux-image-generic,dracut,systemd-sysv,dbus,sudo,locales,console-setup,keyboard-configuration,network-manager,ca-certificates,ubuntu-minimal
+        include=linux-image-virtual,dracut,systemd-sysv,dbus,sudo,locales,console-setup,keyboard-configuration,network-manager,ca-certificates,ubuntu-minimal
     fi
     recommends=false
     [ "$KIND" = minimal ] || { include="$include,task-gnome-desktop" recommends=true; }
@@ -216,6 +216,9 @@ if [ $rc != 0 ]; then
 fi
 tail -n 4 $log
 phase packages
+# dnf and pacstrap end well when a kernel's script did not: is there a kernel with its initramfs?
+[ -n "$(find "$T/boot" -type f \( -name 'init*' \) -size +8M)" ] || { echo "PROTO result no initramfs"; grep -iE -B5 -A5 'dracut|mkinitcpio' $log | tail -60; exit 1; }
+rm -f "$T"/etc/*.pacnew
 mountpoint -q "$T/proc" || mounts
 echo "PROTO cache $(du -sm "$cache" | cut -f1) MiB"
 rm -rf "$T/var/cache/psboot-install" "$T"/var/cache/apt/archives/*.deb "$T"/var/cache/apt/*.bin "$T"/var/cache/pacman/pkg/*

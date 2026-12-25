@@ -35,7 +35,7 @@ def until(pattern, seconds, start=0):
         if m: return m
         try:
             d = tty.recv(65536)
-            if not d: break
+            if not d: time.sleep(1); break
             seen += d.decode(errors="replace")
         except TimeoutError: pass
     return None
@@ -47,6 +47,7 @@ def monitor(cmd, **args):
     while True:
         r = json.loads(monitor.f.readline())
         if "return" in r or "error" in r: return r
+def press(key): monitor("send-key", keys=[{"type": "qcode", "data": key}]); time.sleep(0.15)
 def shot(to): monitor("screendump", filename=f"{out}.ppm"); time.sleep(1); subprocess.run(["convert", f"{out}.ppm", "-resize", "1024x", "-quality", "50", to])
 def main():
     t = time.time()
@@ -67,20 +68,28 @@ def main():
     done = until(r"END-42", 600, at)
     print("\n".join(l for l in clean(seen[at:]).split("\n") if "PROTO-IN" in l), flush=True)
     if kind == "desktop":
-        time.sleep(25); shot(f"{out}.jpg")
+        until("(?!)", 25); shot(f"{out}.jpg")
+        # By the keys of a German keyboard: "-" is where a US one has "/".
+        press("ret"); until("(?!)", 4)
+        for c in password: press({"-": "slash"}.get(c, c))
+        press("ret"); until("(?!)", 50); shot(f"{out}-session.jpg")
+        at = len(seen)
+        send("loginctl list-sessions --no-legend | sed 's/^/PROTO-IN session /'; echo END2-$((6*7))")
+        until(r"END2-42", 20, at)
+        print("\n".join(l for l in clean(seen[at:]).split("\n") if l.startswith("PROTO-IN")), flush=True)
     if not done: return "check.sh did not end"
     if f"uname {want}," not in clean(seen[at:]): return f"not on {want}"
     send(f"echo '{password}' | sudo -S systemctl poweroff")
-    try: q.wait(90)
-    except subprocess.TimeoutExpired: return "no poweroff"
+    until("(?!)", 90)
+    if q.poll() is None: return "no poweroff"
 why = main()
 q.kill()
 open(f"{out}.log", "w").write(clean(seen))
 text = clean(seen)
 print("\n".join(l for l in text.split("\n") if re.search(r"psboot: |Command line:", l))[:3000])
+for j in (f"{out}.jpg", f"{out}-session.jpg"):
+    if os.path.exists(j): subprocess.run(f"echo BEGIN-JPG {name}{'-session' if 'session' in j else ''}; base64 -w 200 {j}; echo END-JPG", shell=True)
 if why:
     print(f"PROTO-BOOT {name} {kind}: FAILED: {why}\n--- the console's end"); print(text[-7000:])
     raise SystemExit(1)
 print(f"PROTO-BOOT {name} {kind}: ok")
-if os.path.exists(f"{out}.jpg"):
-    subprocess.run(f"echo BEGIN-JPG {name}; base64 -w 200 {out}.jpg; echo END-JPG", shell=True)

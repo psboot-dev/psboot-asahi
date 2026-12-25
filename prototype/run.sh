@@ -38,7 +38,7 @@ rm -f "$W/stop"
 python3 "$HERE/mem.py" /sys/fs/cgroup/system.slice/proto-root.scope "$RT" "$W/stop" &
 mem=$!
 t0=$SECONDS bad=0
-systemd-run -q --scope --unit=proto-root -p MemoryAccounting=yes -p MemoryMax=4G -p MemorySwapMax=0 \
+systemd-run -q --scope --unit=proto-root -p MemoryAccounting=yes -p MemoryMax=$([ "$KIND" = minimal ] && echo 1G || echo 1536M) -p MemorySwapMax=0 \
     unshare --mount --pid --fork --kill-child bash "$W/in.sh" "$NAME" "$KIND" "${loop}p1" "${fs[$NAME]}" || bad=1
 echo "PROTO total $((SECONDS - t0))s, $((($(cat "/sys/class/net/$nic/statistics/rx_bytes") - rx0) >> 20)) MiB received"
 touch "$W/stop"
