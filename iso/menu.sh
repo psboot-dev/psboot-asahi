@@ -37,16 +37,16 @@ mcopy -i "$esp" "$W/fedora.iso" ::/isos/; rm "$W/fedora.iso"
 # Something to stop the menu at.
 printf '%s\n' 'title Nothing' 'linux /none' 'initrd /none' > "$W/none.conf"; mcopy -i "$esp" "$W/none.conf" ::/loader/entries/
 truncate -s 40G "$W/disk.img"
-extra="console=ttyS0 psboot.quiet=0 printk.time=1"
+args="console=ttyS0 psboot.quiet=0 printk.time=1 psboot.dir=LABEL=PSBOOT"
 echo "::group::live"
-BOOT="$W/boot.img" SMBIOS="type=11,value=io.systemd.stub.kernel-cmdline-extra=$extra psboot.menu=600" \
+BOOT="$W/boot.img" \
 STEPS='psboot: menu through=end left ret;psboot: Advanced=ret;psboot: Boot from file=end ret;psboot: ISO images=ret;psboot: fedora.iso=ret;psboot: Kernel arguments=ret' \
-    python3 "$HERE/vm.py" live fedora 1500 "$OUT/live" "$W/disk.img" "" "" "" "" "" || echo "MENU live run ended badly"
+    python3 "$HERE/vm.py" live fedora 1200 "$OUT/live" "$W/disk.img" "" "" "$W/ps/psboot-x86_64.efi" "" "$args psboot.menu=600" || echo "MENU live run ended badly"
 echo "::endgroup::"
 mdel -i "$esp" ::/loader/entries/none.conf
 echo "::group::disk"
-BOOT="$W/boot.img" SMBIOS="type=11,value=io.systemd.stub.kernel-cmdline-extra=$extra psboot.menu=5" \
-    python3 "$HERE/vm.py" disk fedora 400 "$OUT/disk" "$W/disk.img" "" "" "" "" "" || echo "MENU disk run ended badly"
+BOOT="$W/boot.img" \
+    python3 "$HERE/vm.py" disk fedora 400 "$OUT/disk" "$W/disk.img" "" "" "$W/ps/psboot-x86_64.efi" "" "$args psboot.menu=5" || echo "MENU disk run ended badly"
 echo "::endgroup::"
 ok=0
 for r in live disk; do

@@ -15,9 +15,9 @@ cmd = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "9216" if mode
 if iso: cmd += ["-drive", f"file={iso},format=raw,if=none,id=iso,readonly=on", "-device", "usb-storage,drive=iso"]
 if more: cmd += ["-drive", f"file={more},format=raw,if=none,id=more,readonly=on", "-device", "usb-storage,drive=more"]
 if kernel: cmd += ["-kernel", kernel, "-append", args]
-# Started by the firmware from this disk.
+# The disk with psboot's directory.
 boot, smbios = os.environ.get("BOOT"), os.environ.get("SMBIOS")
-if boot: cmd += ["-drive", f"file={boot},format=raw,if=none,id=boot,cache=unsafe", "-device", "virtio-blk-pci,drive=boot,bootindex=0"]
+if boot: cmd += ["-drive", f"file={boot},format=raw,if=none,id=boot,cache=unsafe", "-device", "virtio-blk-pci,drive=boot"]
 if smbios: cmd += ["-smbios", smbios]
 if initrd: cmd += ["-initrd", initrd]
 q = subprocess.Popen(cmd)
