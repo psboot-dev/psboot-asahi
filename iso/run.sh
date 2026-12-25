@@ -76,7 +76,7 @@ if [ "$NAME" = ubuntu ]; then
 fi
 echo "::group::live"
 python3 "$HERE/vm.py" live "$NAME" 1500 "$OUT/live" "$W/disk.img" "$W/live.iso" "$more" "$W/bundle/vmlinuz" "$W/live.img" \
-    "$kargs console=tty0 console=ttyS0 systemd.show_status=1 printk.time=1" || echo "ISO live run ended badly"
+    "${M2:+$NOPS5 panic=-1 }$kargs console=tty0 console=ttyS0 systemd.show_status=1 printk.time=1" || echo "ISO live run ended badly"
 echo "::endgroup::"
 umount "$W/iso"
 
@@ -139,7 +139,7 @@ losetup -d "$loop"
 echo "::group::disk"
 k="$IN/psboot-x86_64.efi" i='' opt=
 # psboot's own kernel has no such patch here: the installed system as it would start it.
-[ -z "${M2:-}" ] || { k="$W/bundle/vmlinuz" i="$W/disk-initrd.img" opt="${opts//quiet/} "; opt="${opt//rhgb/}"; }
+[ -z "${M2:-}" ] || { k="$W/bundle/vmlinuz" i="$W/disk-initrd.img" opt="$NOPS5 ${opts//quiet/} "; opt="${opt//rhgb/}"; }
 python3 "$HERE/vm.py" disk "$NAME" 300 "$OUT/disk" "$W/disk.img" "" "" "$k" "$i" \
     "${opt}console=ttyS0 panic=-1 printk.time=1 psboot.quiet=0 systemd.firstboot=no systemd.show_status=1"
 echo "::endgroup::"

@@ -30,7 +30,8 @@ chmod +x $W/i/init
 before="$(for d in blank old plain discard; do guards $W/$d.img; done)"
 a=(); for d in blank old plain discard pc; do a+=(-drive "file=$W/$d.img,format=raw,if=none,id=$d,discard=unmap" -device "nvme,drive=$d,serial=$d"); done
 timeout 200 qemu-system-x86_64 -enable-kvm -cpu host -m 1G -no-reboot -display none -serial stdio -kernel "$K" -initrd $W/i.img \
-    -append "console=ttyS0 panic=-1" "${a[@]}" > $W/log || :
+    -append "console=ttyS0 panic=-1 $NOPS5" "${a[@]}" > $W/log || :
 tr -d '\r' < $W/log | grep -avE '^\[    0' | tail -80
+grep -aq '^M2 done' $W/log || { echo 'M2 the kernel did not get through the checks'; exit 1; }
 [ "$before" = "$(for d in blank old plain discard; do guards $W/$d.img; done)" ] && echo "M2 PS5 OS's areas: untouched on every drive" || echo "M2 PS5 OS's areas CHANGED"
 echo "M2 not Z between them: $(dd if=$W/plain.img bs=512 skip=65536 count=$((2147483648 / 512 - 65536 - 34224)) status=none | tr -d Z | wc -c) bytes"
