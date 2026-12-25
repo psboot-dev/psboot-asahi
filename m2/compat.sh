@@ -11,8 +11,9 @@ truncate -s 2G $W/pc.img; sgdisk -n 1:0:0 $W/pc.img > /dev/null
 cp "$(command -v busybox)" $W/i/bin/
 cat > $W/i/init <<'I'
 #!/bin/busybox sh
-export PATH=/bin; /bin/busybox --install -s /bin
-mkdir -p /proc /sys /dev; mount -t proc p /proc; mount -t sysfs s /sys; mount -t devtmpfs d /dev
+b=/bin/busybox; $b mkdir -p /proc; $b mount -t proc p /proc
+for a in $($b --list); do [ $a = busybox ] || $b ln -s busybox /bin/$a; done; export PATH=/bin
+mkdir -p /proc /sys /dev; mount -t sysfs s /sys; mount -t devtmpfs d /dev
 exec > /dev/ttyS0 2>&1; dmesg -n 1; sleep 3
 say() { echo "M2 $*"; }
 look() { for n in /sys/class/nvme/nvme*; do s="$(cat $n/serial)"; b="$(basename $(ls -d $n/nvme*n* | grep -v c[0-9]n | head -1))"
@@ -20,7 +21,8 @@ look() { for n in /sys/class/nvme/nvme*; do s="$(cat $n/serial)"; b="$(basename 
     eval "d_$(echo $s)=/dev/$b"; done; }
 look first
 for n in /sys/class/nvme/nvme*; do echo 1 > $n/rescan_controller; done; sleep 1; look rescanned
-tr '\0' Z < /dev/zero | dd of=$d_plain bs=1M; blkdiscard $d_discard; dd if=/dev/zero of=$d_discard bs=1M count=8 conv=fsync; sync
+i=0; tr '\0' Z < /dev/zero | head -c 1048576 > /z
+say writing $d_plain; while dd if=/z of=$d_plain bs=1M seek=$i conv=notrunc 2> /dev/null; do i=$((i + 1)); done; say $i MiB written; blkdiscard $d_discard; dd if=/dev/zero of=$d_discard bs=1M count=8 conv=fsync; sync
 say wrote; dmesg | grep -iE 'nvme|gpt'; say done; poweroff -f
 I
 chmod +x $W/i/init
@@ -28,6 +30,7 @@ chmod +x $W/i/init
 before="$(for d in blank old plain discard; do guards $W/$d.img; done)"
 a=(); for d in blank old plain discard pc; do a+=(-drive "file=$W/$d.img,format=raw,if=none,id=$d,discard=unmap" -device "nvme,drive=$d,serial=$d"); done
 timeout 200 qemu-system-x86_64 -enable-kvm -cpu host -m 1G -no-reboot -display none -serial stdio -kernel "$K" -initrd $W/i.img \
-    -append "console=ttyS0 panic=-1" "${a[@]}" | tr -d '\r' | grep -aE 'M2|nvme|GPT|records|panic'
+    -append "console=ttyS0 panic=-1" "${a[@]}" > $W/log || :
+tr -d '\r' < $W/log | grep -avE '^\[    0' | tail -80
 [ "$before" = "$(for d in blank old plain discard; do guards $W/$d.img; done)" ] && echo "M2 PS5 OS's areas: untouched on every drive" || echo "M2 PS5 OS's areas CHANGED"
 echo "M2 not Z between them: $(dd if=$W/plain.img bs=512 skip=65536 count=$((2147483648 / 512 - 65536 - 34224)) status=none | tr -d Z | wc -c) bytes"
