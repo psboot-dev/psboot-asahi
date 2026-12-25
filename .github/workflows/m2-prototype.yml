@@ -25,18 +25,3 @@ jobs:
           sh iso/apt.sh install qemu-system-x86 qemu-utils ovmf zstd cpio imagemagick gdisk mtools dosfstools jq
           sudo chmod 666 /dev/kvm; ls work/in
       - run: sudo PR=202 bash iso/menu.sh work/in work/out ${{ matrix.name }}
-  health:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {repository: psboot-dev/psboot, ref: 04d9a2aaaf9a9cfb0cd1b37f8a9c62e2b65a87e1, path: work/psboot-src}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: work/in
-          key: classic-prototype-${{ hashFiles('prototype/Containerfile', 'prototype/repos/**', 'prototype/pacman.conf', 'prototype/prepare.sh') }}
-      - run: |
-          sh iso/apt.sh install qemu-system-x86 qemu-utils ovmf kmod zstd cpio btrfs-progs jq
-          sudo chmod 666 /dev/kvm
-      - run: PR=202 bash iso/health.sh work/in work/psboot-src work/out

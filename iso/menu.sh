@@ -9,7 +9,7 @@ export OVMF=/usr/share/OVMF/OVMF_CODE_4M.fd
 api=https://ghcr.io/v2/psboot-dev/psboot
 token="$(curl -fsS "https://ghcr.io/token?scope=repository:psboot-dev/psboot:pull" | jq -r .token)"
 manifest="$(curl -fsS -H "Authorization: Bearer $token" -H "Accept: application/vnd.oci.image.manifest.v1+json" "$api/manifests/pr-$PR")"
-for f in psboot-x86_64.efi psboot-build-x86_64 psbootctl-x86_64; do
+for f in psboot-x86_64.efi psboot-build-x86_64 psbootctl-x86_64 psboot-x86_64-files.psb; do
     d="$(jq -r --arg f $f '.layers[] | select(.annotations["org.opencontainers.image.title"] == $f).digest' <<<"$manifest")"
     curl -fsSL --retry 3 -H "Authorization: Bearer $token" -o "$W/ps/$f" "$api/blobs/$d"
     echo "${d#sha256:}  $W/ps/$f" | sha256sum -c
@@ -36,6 +36,7 @@ mformat -i "$esp" -F -T $s -v PSBOOT ::
 mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/psboot ::/psboot/kernel ::/isos ::/loader ::/loader/entries
 mcopy -i "$esp" "$W/ps/psboot-x86_64.efi" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$esp" "$W"/bundle/* ::/psboot/kernel/
+mmd -i "$esp" ::/psboot/plugins; mcopy -i "$esp" "$W/ps/psboot-x86_64-files.psb" ::/psboot/plugins/
 mcopy -i "$esp" "$W/live.iso" ::/isos/; rm "$W/live.iso"
 truncate -s 40G "$W/disk.img"
 args="console=ttyS0 psboot.quiet=0 printk.time=1 psboot.dir=LABEL=PSBOOT"
