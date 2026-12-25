@@ -1,0 +1,20 @@
+#!/bin/sh
+# The bundle's hook (psboot's docs/contracts.md, "Kernel bundle"): what a Mac wants of an image beside the kernel is
+# packages, and rpm-sysext makes a layer of them. psboot knows this file only, rpm-sysext nothing of psboot.
+set -eu
+here=$(cd "${0%/*}" && pwd)
+sysext() {
+    # An artifact's files keep no mode.
+    chmod 0755 "$here/rpm-sysext"
+    "$here/rpm-sysext" "$@"
+}
+case ${1:-} in
+    install) sysext offline "$2" --platform "$here/sysext-packages.toml" ;;
+    setup)
+        # Not over a /usr that a package manager writes.
+        if [ -d /sysroot/ostree ] || [ -d /sysroot/composefs ]; then
+            sysext self-install
+            echo "The packages are added when the system has started again and has a network."
+        fi
+        ;;
+esac
