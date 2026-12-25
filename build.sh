@@ -155,7 +155,7 @@ if [ -z "${PSBOOT:-}" ]; then
     (cd "$p" && FEATURES=install sh build/install.sh aarch64)
     # LICENSES names this kernel and what boot.bin holds.
     {
-        echo "m1n1 $(tag m1n1): MIT, parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo (m1n1/boot.bin)"
+        echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo (m1n1/boot.bin)"
         echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch (m1n1/boot.bin)"
         echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd (m1n1/boot.bin)"
     } > "$w/licenses"

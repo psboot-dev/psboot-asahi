@@ -118,6 +118,7 @@ it is merged, as its text says. The `tests` workflow checks each `*.rev` against
 
 ## License
 
-Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (MIT), the device trees (GPL-2.0 or
-MIT) and U-Boot (GPL-2.0) are built from their sources at the pinned revisions. `fairydust/` is Linux's
-`drivers/usb/typec/tipd` with that branch's changes, at 31f16a7e4059 (GPL-2.0).
+Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (GPL-2.0 or later since 2.0.0, MIT
+before), the device trees (GPL-2.0 or MIT) and U-Boot (GPL-2.0) are built from their sources at the pinned revisions,
+which the release's `LICENSES` names. `fairydust/` is Linux's `drivers/usb/typec/tipd` with that branch's changes, at
+31f16a7e4059 (GPL-2.0).
