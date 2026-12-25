@@ -35,7 +35,10 @@ debian) initrd="$(find "$W/iso/live" -name 'initrd*' | sort -V | tail -1)" kargs
 endeavouros) initrd="$(find "$W/iso/arch/boot" -name 'initramfs*.img' | grep -v ucode | head -1)" kargs="archisobasedir=arch archisolabel=$label" ;;
 esac
 echo "ISO initrd $initrd"
-tar -x --zstd -f "$IN/modules.tar.zst" -C "$W/modules"
+. "$HERE/../m2/lib.sh"
+[ -z "${M2:-}" ] || rmdir "$W/modules"
+[ -z "${M2:-}" ] || ln -s "$(realpath "$M2")" "$W/modules"
+[ -n "${M2:-}" ] || tar -x --zstd -f "$IN/modules.tar.zst" -C "$W/modules"
 cp "$HERE/guest.sh" "$W/run/psboot-test.sh"
 cp "$HERE/ks.cfg" "$W/run/ks.cfg"
 printf '%s\n' '[Unit]' After=basic.target '[Service]' Type=exec Environment=HOME=/root 'ExecStart=/bin/bash /run/psboot-test.sh' > "$W/run/systemd/system/psboot-test.service"
@@ -59,7 +62,13 @@ import sys
 a, b = (open(f, "rb").read() for f in sys.argv[1:3])
 open(sys.argv[3], "wb").write(a + b"\0" * (-len(a) % 512) + b)
 P
-truncate -s 40G "$W/disk.img"
+if [ -n "${M2:-}" ]; then
+    drive "$W/disk.img" 40G
+    l="$(inner "$W/disk.img")"; sgdisk -o "$l" > /dev/null; losetup -d "$l"
+    was="$(guards "$W/disk.img")"
+else
+    truncate -s 40G "$W/disk.img"
+fi
 if [ "$NAME" = ubuntu ]; then
     mkdir -p "$W/ci"; cp "$HERE/user-data" "$W/ci/user-data"; : > "$W/ci/meta-data"
     genisoimage -quiet -o "$W/cidata.iso" -V CIDATA -J -r "$W/ci"
@@ -82,7 +91,12 @@ chmod +x "$W/platform/usr/lib/psboot/psboot-install"
 printf 'list=test\nkernel=registry.invalid/test\n' > "$W/platform/etc/psboot/install.conf"
 (cd "$W/platform" && find . -mindepth 1 | cpio -o -H newc --quiet | zstd -q > "$W/platform.img")
 "$IN/psboot-build-x86_64" uki "$IN/psboot-stub-x86_64.efi" "$W/platform.efi" ".initrd:@$W/platform.img"
-loop="$(losetup -P --show -f "$W/disk.img")"
+if [ -n "${M2:-}" ]; then
+    [ "$was" = "$(guards "$W/disk.img")" ] && echo "M2 the installer left PS5 OS's areas alone" || echo "M2 PS5 OS's areas CHANGED"
+    loop="$(inner "$W/disk.img")"; sgdisk -p "$loop"
+else
+    loop="$(losetup -P --show -f "$W/disk.img")"
+fi
 udevadm settle; vgchange -ay > /dev/null 2>&1 || :; udevadm settle
 lsblk -o NAME,FSTYPE,LABEL,PARTTYPENAME,SIZE "$loop"
 found=
@@ -105,12 +119,29 @@ subvol="$(awk '$2 == "/var" && $4 ~ /subvol=/ { sub(/.*subvol=/, "", $4); sub(/,
 [ -z "$subvol" ] || mount -o "subvol=$subvol" "${found% *}" "$W/m/var"
 echo "ISO kernels installed: $(ls "$W/m/usr/lib/modules")"
 PSBOOT_EFI="$W/platform.efi" "$IN/psbootctl-x86_64" setup "$W/m" || { echo "ISO setup refused, forced"; PSBOOT_EFI="$W/platform.efi" "$IN/psbootctl-x86_64" --force setup "$W/m"; }
+if [ -n "${M2:-}" ]; then
+    mkdir -p "$W/b"
+    for p in "$loop"p*; do
+        mount -o ro "$p" "$W/b" || continue
+        if ls "$W"/b/loader/entries/*.conf > /dev/null 2>&1; then
+            e="$(ls "$W"/b/loader/entries/*.conf | grep -v rescue | head -1)"
+            cp "$W/b/$(awk '$1 == "initrd" { print $2 }' "$e")" "$W/own.img"; opts="$(sed -n 's/^options //p' "$e")"
+        fi
+        umount "$W/b"
+    done
+    echo "M2 entry: $opts"
+    python3 -c 'import sys; a,b=(open(f,"rb").read() for f in sys.argv[1:3]); open(sys.argv[3],"wb").write(a+b"\0"*(-len(a)%512)+b)' "$W/own.img" "$W/bundle/bundle.img" "$W/disk-initrd.img"
+fi
 fsfreeze -f "$W/m"; fsfreeze -u "$W/m"
 umount -R "$W/m" || { sleep 3; umount -R "$W/m"; }
 vgchange -an > /dev/null 2>&1 || :
 losetup -d "$loop"
 echo "::group::disk"
-python3 "$HERE/vm.py" disk "$NAME" 300 "$OUT/disk" "$W/disk.img" "" "" "$IN/psboot-x86_64.efi" "" \
-    "console=ttyS0 panic=-1 printk.time=1 psboot.quiet=0 systemd.firstboot=no systemd.show_status=1"
+k="$IN/psboot-x86_64.efi" i='' opt=
+# psboot's own kernel has no such patch here: the installed system as it would start it.
+[ -z "${M2:-}" ] || { k="$W/bundle/vmlinuz" i="$W/disk-initrd.img" opt="${opts//quiet/} "; opt="${opt//rhgb/}"; }
+python3 "$HERE/vm.py" disk "$NAME" 300 "$OUT/disk" "$W/disk.img" "" "" "$k" "$i" \
+    "${opt}console=ttyS0 panic=-1 printk.time=1 psboot.quiet=0 systemd.firstboot=no systemd.show_status=1"
 echo "::endgroup::"
 grep -aq "PSBOOT-TEST uname $rel" "$OUT/disk.said" && echo "ISO $NAME: the installed disk is up on $rel"
+[ -z "${M2:-}" ] || { [ "$was" = "$(guards "$W/disk.img")" ] && echo "M2 PS5 OS's areas: untouched to the end"; }
