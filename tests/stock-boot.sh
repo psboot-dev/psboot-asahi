@@ -68,7 +68,8 @@ ln -s ../stock-boot.service "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi
 # As psboot-install has it done, before the first boot.
 "$BUNDLE/rpm-sysext" offline "$W/m" --platform "$BUNDLE/sysext-packages.toml"
 for e in "$entries"/*.conf; do
-    sed -i 's/^options .*/& console=ttyAMA0/' "$e"
+    # No first user is asked for: nobody answers.
+    sed -i 's/^options .*/& console=ttyAMA0 systemd.firstboot=no/' "$e"
     cat "$e"
 done
 [ "$BACKEND" = ostree ] || umount "$W/e"
@@ -106,8 +107,8 @@ check "package asahi-battery-" "no asahi-battery in the layer"
 check "speakersafetyd enabled" "speakersafetyd is not enabled"
 check "done" "did not get to the end"
 # Without a Mac's speakers speakersafetyd can only fail. Bluefin's ldconfig may not read its own image loaders.
-# Until psboot.rev has psboot#191 and #196: bootloader-update without GRUB, random-seed in a /var/lib without a label.
+# Kitten's getty may not read its own console messages, nor its tuned-ppd write its log (RHEL-130547).
 ! grep -aE "^(avc|failed) " "$W/said" |
-    grep -vE 'speakersafetyd|libexec/glycin-loaders|bootloader-update|comm="systemd-random-"' ||
+    grep -vE 'speakersafetyd|libexec/glycin-loaders|clhm_|tuned-ppd' ||
     { echo "::error::$IMAGE: failed units or denials"; bad=1; }
 [ -z "$bad" ]
