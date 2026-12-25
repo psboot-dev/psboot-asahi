@@ -29,6 +29,7 @@ fedora | almalinux)
     setenforce 0
     # Root has no session bus here; the user's launcher runs it in one.
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+    export PKEXEC_UID=1000 PKEXEC_USER=liveuser
     anaconda --help 2>/dev/null | grep -E '^ +--(liveinst|text|cmdline|noninteractive|kickstart|nosave)'
     # A live anaconda reads no --kickstart: only its defaults.
     ls /usr/share/anaconda/*.ks; cp /run/ks.cfg /usr/share/anaconda/interactive-defaults.ks
