@@ -173,8 +173,11 @@ if [ -z "${PSBOOT:-}" ]; then
     {
         cat "$here/install.conf"
         echo "update=$REPO_BASE/esp"
-        echo "kernel=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi-platform:latest"
-        # Who signs it there (pages.yml): an install takes no other.
+        bundle=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi-platform
+        echo "kernel=$bundle:latest"
+        # An EL's own kernel sets it, no Fedora's does: PIN=kernel-16k-el10's bundle.
+        echo "variants=CONFIG_RHEL_DIFFERENCES $bundle-el10:latest"
+        # Who signs both there (pages.yml): an install takes no other.
         echo "signer=https://github.com/$owner/psboot-asahi/.github/workflows/pages.yml@refs/heads/main"
         # bundle.sh's NATIVE: an install without the network knows an image with an Asahi kernel.
         echo "native=CONFIG_DRM_ASAHI"

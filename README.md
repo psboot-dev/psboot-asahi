@@ -76,11 +76,13 @@ is on:** try it only on a Mac whose data is backed up.
 The other way: from a bootc system installed with its own installer, `sudo bootc switch <image>` moves
 it to one of those images.
 
-An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on Fedora Asahi Remix's
-kernel-16k, psboot's kernel bundle ([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its
-`/var/lib/psboot/kernel`, with the ESP's `vendorfw/firmware.cpio` for the Mac's own firmware. "Install from bootc" puts it
-there for such an image; a daily timer keeps it at the kernel-16k that `kernel-16k.rev` names on main. Both take it
-only as `pages.yml` on main signed it (cosign, without a key). What is not the
+An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on psboot's kernel bundle
+([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its `/var/lib/psboot/kernel`, with the ESP's
+`vendorfw/firmware.cpio` for the Mac's own firmware: Fedora Asahi Remix's kernel-16k (`psboot-asahi-platform`), or for an
+EL 10 image the CentOS Hyperscale SIG's (`psboot-asahi-platform-el10`), which is often some releases behind but built with
+EL's compiler, for the kernel modules a system builds. "Install from bootc" puts it there for such an image; a daily timer
+keeps it at the kernel-16k that `kernel-16k.rev` or `kernel-16k-el10.rev` names on main. Both take it only as
+`pages.yml` on main signed it (cosign, without a key). What is not the
 kernel's (the speakers' speakersafetyd and asahi-audio, the Touch Bar's tiny-dfr, the battery's charge limit, on EL Mesa
 with the GPU's driver) is packages the image does not have: the bundle names them, and where they come from, in
 `sysext-packages.d/50-psboot-asahi.toml` for [rpm-sysext](https://github.com/eseiker/rpm-sysext) (0.7.0 or later), which
@@ -112,8 +114,9 @@ between runs. The `pages` workflow builds it on main and publishes it on GitHub 
 psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io. `./bundle.sh <psboot-build>
 <psboot-install> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
 sha256 (podman, a Fedora container), with `fairydust/`'s module built for that kernel and `platform/run/`'s files in the
-system's `/run`. The workflow pushes it as `psboot-asahi-platform`, with `platform/hook`, the packages file once more
-as `sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh`
+system's `/run`; `PIN=kernel-16k-el10` the one for EL 10, in a CentOS Stream container. The workflow pushes them as
+`psboot-asahi-platform` and `psboot-asahi-platform-el10`, with `platform/hook`, the packages file once more as
+`sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh`
 (the `stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
 newest of each `*.rev` in its own pull request; one that changes what a Mac boots or installs is tried on a Mac before
 it is merged, as its text says. The `tests` workflow checks each `*.rev` against what it pins, and that

@@ -1,9 +1,9 @@
 name: bump
 
 # Each pin follows its upstream in a <pin>-bump pull request, which pages then builds: psboot.rev psboot's main,
-# linux.rev, u-boot.rev and m1n1.rev the newest Asahi release tag, kernel-16k.rev the copr's newest kernel-16k,
-# rpm-sysext.rev its newest release and installer.rev the Asahi installer its CDN calls latest. A bump of what a Mac
-# boots or installs is tried on a Mac before it is merged.
+# linux.rev, u-boot.rev and m1n1.rev the newest Asahi release tag, kernel-16k.rev and kernel-16k-el10.rev their copr's
+# newest kernel-16k, rpm-sysext.rev its newest release and installer.rev the Asahi installer its CDN calls latest. A
+# bump of what a Mac boots or installs is tried on a Mac before it is merged.
 
 on:
   schedule:
@@ -30,6 +30,7 @@ jobs:
       u_boot: ${{ steps.rev.outputs.u_boot }}
       m1n1: ${{ steps.rev.outputs.m1n1 }}
       kernel_16k: ${{ steps.rev.outputs.kernel_16k }}
+      kernel_16k_el10: ${{ steps.rev.outputs.kernel_16k_el10 }}
       rpm_sysext: ${{ steps.rev.outputs.rpm_sysext }}
       installer: ${{ steps.rev.outputs.installer }}
     steps:
@@ -64,6 +65,8 @@ jobs:
           out m1n1 "$m1n1"
           kernel="$(sudo ./bundle.sh newest)"
           out kernel_16k "$kernel"
+          kernel="$(sudo PIN=kernel-16k-el10 ./bundle.sh newest)"
+          out kernel_16k_el10 "$kernel"
           sysext="$(newest https://github.com/eseiker/rpm-sysext 'v[0-9]+(\.[0-9]+)*')"
           sums="$(curl -sSfL "https://github.com/eseiker/rpm-sysext/releases/download/${sysext%% *}/SHA256SUMS")"
           sha="$(sed -n 's/^\([0-9a-f]\{64\}\)  rpm-sysext-aarch64$/\1/p' <<<"$sums")"
@@ -95,14 +98,18 @@ jobs:
           U_BOOT: ${{ needs.rev.outputs.u_boot }}
           M1N1: ${{ needs.rev.outputs.m1n1 }}
           KERNEL: ${{ needs.rev.outputs.kernel_16k }}
+          KERNEL_EL10: ${{ needs.rev.outputs.kernel_16k_el10 }}
           RPM_SYSEXT: ${{ needs.rev.outputs.rpm_sysext }}
           INSTALLER: ${{ needs.rev.outputs.installer }}
         run: |
           tried="Try it on a Mac before merging: it changes what Macs boot or install."
           boot="$tried"' Unzip `latest.zip` from the `site` artifact of the pages run on this branch over the ESP (README), then restart.'
-          kernel="$tried"' On a system that runs on the kernel bundle, after the pages run on this branch, then restart:'
-          kernel+=$'\n\n```sh\n'"sudo PSBOOT_KERNEL_BUNDLE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:<first 12 digits of the commit here> /run/psboot-kernel/update kernel"$'\n```\n\n'
-          kernel+='The daily update stays at that tag; the same command with `:latest` goes back.'
+          # kernel <bundle's artifact>
+          kernel() {
+            echo "$tried On a system that runs on that kernel bundle, after the pages run on this branch, then restart:"
+            printf '\n```sh\n%s\n```\n\n' "sudo PSBOOT_KERNEL_BUNDLE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$1:<first 12 digits of the commit here> /run/psboot-kernel/update kernel"
+            echo 'The daily update stays at that tag; the same command with `:latest` goes back.'
+          }
           install="$tried"' In macOS, run `sh install` with the `install` from the `site` artifact of the pages run on this branch: a full install.'
           # pr <pin> <value> <title> <body>: <pin>.rev as <value> in the <pin>-bump pull request, on main.
           pr() {
@@ -124,8 +131,14 @@ jobs:
               "$p.rev to the newest release: https://github.com/AsahiLinux/$p/compare/$(tag "$p")...${new%% *}"$'\n\n'"$boot" ||
               failed=1
           done
-          pr kernel-16k "$KERNEL" "kernel-16k $(sed -n '1s/.*kernel-16k-core-\(.*\)\.rpm$/\1/p' <<<"$KERNEL")" \
-            "kernel-16k.rev to the newest kernel-16k of the @asahi/kernel copr."$'\n\n'"$kernel" || failed=1
+          for p in kernel-16k kernel-16k-el10; do
+            case $p in
+              kernel-16k) new=$KERNEL copr=@asahi/kernel a=psboot-asahi-platform ;;
+              *) new=$KERNEL_EL10 copr=@centoshyperscale/asahi a=psboot-asahi-platform-el10 ;;
+            esac
+            pr "$p" "$new" "$p $(sed -n '1s/.*kernel-16k-core-\(.*\)\.rpm$/\1/p' <<<"$new")" \
+              "$p.rev to the newest kernel-16k of the \`$copr\` copr."$'\n\n'"$(kernel "$a")" || failed=1
+          done
           pr rpm-sysext "$RPM_SYSEXT" "rpm-sysext ${RPM_SYSEXT%% *}" \
             "rpm-sysext.rev to the newest release: https://github.com/eseiker/rpm-sysext/compare/$(tag rpm-sysext)...${RPM_SYSEXT%% *}"$'\n\n'"$tried" ||
             failed=1

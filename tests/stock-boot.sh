@@ -50,6 +50,13 @@ sfdisk --dump "$LOOP"
 mount "${LOOP}p2" "$W/m"
 if [ "$BACKEND" = ostree ]; then
     var=$(echo "$W"/m/ostree/deploy/*/var) entries=$W/m/boot/loader/entries
+    # What build.sh's variants= tells an EL by.
+    el=no
+    ! grep -qx CONFIG_RHEL_DIFFERENCES=y "$W"/m/ostree/deploy/*/deploy/*.0/usr/lib/modules/*/config || el=yes
+    case $el,$(cat "$BUNDLE/release") in
+        yes,*.el10.* | no,*.fc*) ;;
+        *) echo "::error::$IMAGE: an install does not get this bundle (CONFIG_RHEL_DIFFERENCES: $el)"; exit 1 ;;
+    esac
 else
     mkdir "$W/e"
     mount "${LOOP}p1" "$W/e"

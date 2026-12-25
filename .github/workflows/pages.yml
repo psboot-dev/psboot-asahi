@@ -22,7 +22,7 @@ jobs:
       contents: read
       pages: read
       packages: write
-      # The bundle's signature: cosign's, by this workflow, with no key.
+      # The bundles' signatures: cosign's, by this workflow, with no key.
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,23 +73,27 @@ jobs:
           path: |
             site/latest.zip
             site/install
-      - name: The Asahi kernel bundle
+      - name: The Asahi kernel bundles, with Fedora's kernel and with EL 10's
         run: |
           r=psboot/target/aarch64-unknown-linux-musl/release
-          sudo IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:latest" \
-            SIGNER="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/pages.yml@refs/heads/main" \
-            ./bundle.sh "$r/psboot-build" "$r/psboot-install" bundle
+          for p in kernel-16k:psboot-asahi-platform kernel-16k-el10:psboot-asahi-platform-el10; do
+            sudo PIN="${p%:*}" IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${p#*:}:latest" \
+              SIGNER="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/pages.yml@refs/heads/main" \
+              ./bundle.sh "$r/psboot-build" "$r/psboot-install" "${p#*:}"
+          done
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: github.ref == 'refs/heads/main'
       # psboot's docs/contracts.md, "Kernel bundle"; checked as an install checks it.
-      - name: The bundle's signature
+      - name: The bundles' signatures
         if: github.ref == 'refs/heads/main'
         run: |
           s=SHA256SUMS.sigstore.json
-          cosign sign-blob --yes --signing-config .github/signing-config.json --bundle "$RUNNER_TEMP/$s" bundle/SHA256SUMS
-          sudo install -m 0644 "$RUNNER_TEMP/$s" "bundle/$s"
-          psboot/target/aarch64-unknown-linux-musl/release/psboot-install signed bundle \
-            "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot-asahi-platform:latest" "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
+          for b in psboot-asahi-platform psboot-asahi-platform-el10; do
+            cosign sign-blob --yes --signing-config .github/signing-config.json --bundle "$RUNNER_TEMP/$s" "$b/SHA256SUMS"
+            sudo install -m 0644 "$RUNNER_TEMP/$s" "$b/$s"
+            psboot/target/aarch64-unknown-linux-musl/release/psboot-install signed "$b" \
+              "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$b:latest" "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
+          done
       # What images, which pins a commit of this repository, takes: update-m1n1/'s files, and psboot as on the ESP
       # (psboot.efi, the plugins) for the image's psbootctl update. psboot-asahi:<sha12>, latest on main.
       - name: Push
@@ -124,9 +128,11 @@ jobs:
           cp site/esp/psboot/LICENSES "$a/"
           cd "$a"
           push "$image" ./*
-          # The kernel bundle, which psboot-install kernel takes (latest by default).
-          cd "$GITHUB_WORKSPACE/bundle"
+          # The kernel bundles, which psboot-install kernel takes (latest by default).
+          cd "$GITHUB_WORKSPACE/psboot-asahi-platform"
           push "$image-platform" *
+          cd "$GITHUB_WORKSPACE/psboot-asahi-platform-el10"
+          push "$image-platform-el10" *
       - id: key
         run: echo "key=kept-$(cat kept/*.key | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
