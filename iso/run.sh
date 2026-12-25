@@ -35,6 +35,7 @@ debian) initrd="$(find "$W/iso/live" -name 'initrd*' | sort -V | tail -1)" kargs
 endeavouros) initrd="$(find "$W/iso/arch/boot" -name 'initramfs*.img' | grep -v ucode | head -1)" kargs="archisobasedir=arch archisolabel=$label" ;;
 esac
 echo "ISO initrd $initrd"
+sq="$W/iso/LiveOS/squashfs.img"; [ ! -f "$sq" ] || echo "ISO live image: magic $(od -An -tx4 -j1024 -N4 "$sq"), EROFS compression bits$(od -An -tx2 -j1108 -N2 "$sq") (1 lz4, 2 lzma, 4 deflate, 8 zstd)"
 . "$HERE/../m2/lib.sh"
 [ -z "${M2:-}" ] || rmdir "$W/modules"
 [ -z "${M2:-}" ] || ln -s "$(realpath "$M2")" "$W/modules"
