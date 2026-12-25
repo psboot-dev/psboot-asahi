@@ -1,0 +1,8 @@
+#cloud-config
+autoinstall:
+  version: 1
+  interactive-sections: []
+  identity: {hostname: isotest, username: tester, password: "$6$OP5R7nuvaW.2pL3z$pXxOOMZYx6P/R/8qfBOMTNzBLnA6xe3DqNXI.eyEnRO/CqV3YxvGFJGZBcmIa3SaezDkjVHbDNk8pDay3UO5N0"}
+  locale: en_US.UTF-8
+  storage: {layout: {name: direct}}
+  shutdown: poweroff

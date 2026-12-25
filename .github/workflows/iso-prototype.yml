@@ -1,0 +1,35 @@
+# Throwaway, never for main: distributions' own live ISOs and their installers on a kernel bundle.
+name: iso-prototype
+on:
+  push:
+    branches: [claude/project-thread-9dprs4]
+permissions:
+  contents: read
+concurrency:
+  group: iso-prototype
+  cancel-in-progress: true
+jobs:
+  iso:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [fedora, almalinux, ubuntu, debian]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: have
+        with:
+          path: work/in
+          key: classic-prototype-${{ hashFiles('prototype/Containerfile', 'prototype/repos/**', 'prototype/pacman.conf', 'prototype/prepare.sh') }}
+      - if: steps.have.outputs.cache-hit != 'true'
+        run: sudo bash prototype/prepare.sh work/in > /dev/null
+      - run: |
+          apt() { for _ in 1 2 3; do timeout 180 sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@" && return; done; }
+          apt update -qq
+          apt install -y -qq qemu-system-x86 qemu-utils ovmf zstd cpio btrfs-progs xfsprogs lvm2 imagemagick genisoimage > /dev/null
+          sudo chmod 666 /dev/kvm
+          df -h / /mnt | cat; free -m
+      - run: sudo bash iso/run.sh ${{ matrix.name }} work/in work/out
