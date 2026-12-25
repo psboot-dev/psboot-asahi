@@ -25,7 +25,7 @@ curl -fsSL --retry 3 -o "$W/live.iso" "$url"
 echo "ISO $(stat -c %s "$W/live.iso") bytes in $((SECONDS - t)) s"
 mount -o loop,ro "$W/live.iso" "$W/iso"
 label="$(blkid -s LABEL -o value "$W/live.iso")"
-(cd "$W/iso" && find . -maxdepth 3 | head -60; find . -iname 'grub.cfg' -exec sh -c 'echo "== $1"; grep -vE "^ *(#|$)" "$1" | head -60' _ {} \;)
+(set +o pipefail; cd "$W/iso"; find . -maxdepth 2 | grep -v '^./\(firmware\|dists\|pool\)/' | head -40; find . -iname 'grub.cfg' -exec sh -c 'echo "== $1"; grep -vE "^ *(#|$)" "$1" | head -60' _ {} \;)
 pick() { for f in "$@"; do [ ! -f "$W/iso/$f" ] || { echo "$W/iso/$f"; return; }; done; echo "no initrd" >&2; exit 1; }
 more='' kargs=''
 case "$NAME" in
@@ -58,7 +58,7 @@ if [ "$NAME" = ubuntu ]; then
 fi
 echo "::group::live"
 python3 "$HERE/vm.py" live "$NAME" 1500 "$OUT/live" "$W/disk.img" "$W/live.iso" "$more" "$W/bundle/vmlinuz" "$W/live.img" \
-    "$kargs console=tty0 console=ttyS0 systemd.show_status=1 printk.time=1 selinux=${SELINUX:-1}" || echo "ISO live run ended badly"
+    "$kargs console=tty0 console=ttyS0 systemd.show_status=1 printk.time=1" || echo "ISO live run ended badly"
 echo "::endgroup::"
 umount "$W/iso"
 
@@ -81,7 +81,7 @@ for p in $(lsblk -nrpo NAME "$loop" | tail -n +2); do
     # Every partition's boot files, then the root.
     for o in rw rw,subvol=root rw,subvol=@; do
         mount -o "$o" "$p" "$W/m" 2>/dev/null || continue
-        [ "$o" != rw ] || (cd "$W/m" && echo "ISO files on $p:"; find . -maxdepth 5 -xdev \( -iname '*.efi' -o -path './loader/*.conf' -o -path './boot/loader/entries/*' -o -name grub.cfg -o -name 'vmlinuz*' -o -name 'init*img*' \) -size +0 2>/dev/null | head -40
+        [ "$o" != rw ] || (set +eo pipefail; cd "$W/m"; echo "ISO files on $p:"; find . -maxdepth 5 -xdev \( -iname '*.efi' -o -path './loader/*.conf' -o -path './boot/loader/entries/*' -o -name grub.cfg -o -name 'vmlinuz*' -o -name 'init*img*' \) -size +0 2>/dev/null | head -40
             for f in loader/entries/*.conf boot/loader/entries/*.conf; do [ ! -f "$f" ] || { echo "== $f"; cat "$f"; }; done
             for f in grub/grub.cfg boot/grub/grub.cfg grub2/grub.cfg; do [ ! -f "$f" ] || { echo "== $f"; grep -E '^\s*(menuentry|linux|initrd|search) ' "$f" | head -12; }; done)
         if [ -s "$W/m/etc/fstab" ] && [ -e "$W/m/usr/lib/os-release" ]; then found="$p $o"; umount "$W/m"; break; fi

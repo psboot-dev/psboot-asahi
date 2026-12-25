@@ -27,6 +27,8 @@ case "$ID" in
 fedora | almalinux)
     say installers "$(ls /usr/bin/liveinst /usr/sbin/anaconda /usr/bin/anaconda 2>/dev/null | tr '\n' ' ')$(rpm -q anaconda-core anaconda-live)"
     setenforce 0
+    # Root has no session bus here; the user's launcher runs it in one.
+    export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
     anaconda --help 2>/dev/null | grep -E '^ +--(liveinst|text|cmdline|noninteractive|kickstart|nosave)'
     timeout 1100 anaconda --liveinst --text --noninteractive --kickstart /run/ks.cfg < /dev/null 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -c 12000
     say installer exit "${PIPESTATUS[0]}"
