@@ -31,8 +31,11 @@ fedora | almalinux)
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
     export PKEXEC_UID=1000 PKEXEC_USER=liveuser
     anaconda --help 2>/dev/null | grep -E '^ +--(liveinst|text|cmdline|noninteractive|kickstart|nosave)'
-    # A live anaconda reads no --kickstart: only its defaults.
-    ls /usr/share/anaconda/*.ks; cp /run/ks.cfg /usr/share/anaconda/interactive-defaults.ks
+    # A live anaconda reads no --kickstart: only its defaults, or as said here.
+    cp /run/ks.cfg /usr/share/anaconda/interactive-defaults.ks
+    grep -n 'opts.ksfile\|automatedInstall' /usr/sbin/anaconda
+    sed -i 's/opts.ksfile and not opts.liveinst/opts.ksfile/' /usr/sbin/anaconda
+    ls /run/install 2>&1
     timeout 1100 anaconda --liveinst --text --noninteractive --kickstart /run/ks.cfg < /dev/null 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tail -c 12000
     say installer exit "${PIPESTATUS[0]}"
     grep -E 'ERR|CRT|WRN' /tmp/anaconda.log | tail -25
