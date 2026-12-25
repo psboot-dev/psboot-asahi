@@ -2,7 +2,7 @@
 # The Asahi kernel bundles (README): a copr's kernel-16k as psboot's kernel bundle (`psboot-build bundle`), which psboot
 # boots for an image whose kernel is not an Asahi one (no CONFIG_DRM_ASAHI), with the ESP's vendorfw/firmware.cpio (the
 # Mac's own firmware) after it, and psboot-install as its updater.
-# Usage: ./bundle.sh <psboot-build> <psboot-install, aarch64> <out>   the kernel-16k of $PIN.rev
+# Usage: ./bundle.sh <psboot-build> <psboot-install, aarch64> <psboot's LICENSES> <out>   the kernel-16k of $PIN.rev
 #        ./bundle.sh newest                                          $PIN.rev for the copr's newest, on stdout
 # PIN=kernel-16k        Fedora Asahi Remix's, the @asahi/kernel copr (default)
 #     kernel-16k-el10   the CentOS Hyperscale SIG's, built on and for EL 10: modules an EL system builds are of its
@@ -35,7 +35,8 @@ if [ "$1" = newest ]; then
 else
     build=$(realpath "$1")
     installer=$(realpath "$2")
-    out=$(realpath -m "$3")
+    licenses=$(realpath "$3")
+    out=$(realpath -m "$4")
     cp "$here/$kernel.rev" "$w/rev"
 fi
 
@@ -79,6 +80,12 @@ EOF
         sha256sum *.rpm > /out/rev
         exit
     fi
+    # The line of LICENSES: the copr has the source package beside the kernel, and it must still be there.
+    core=$(ls kernel-16k-core-*.rpm)
+    url=$(dnf -q download --repo asahi-kernel --url "${core%.rpm}" | grep "/$core\$" | head -n 1)
+    url=${url%/*}/$(rpm -qp --qf "%{SOURCERPM}" "$core")
+    curl -sSfIL -o /dev/null "$url" || { echo "no source at $url" >&2 && exit 1; }
+    rpm -qp --qf "Linux %{VERSION}-%{RELEASE} (kernel-16k): %{LICENSE}; $url\n" "$core" > /out/kernel.license
     for r in *.rpm; do rpm2cpio "$r" | (cd /out/k && cpio -idm --quiet); done
     # Their packages list /lib/modules.
     m=/out/k/lib/modules
@@ -113,7 +120,23 @@ cp "$here/platform/hook" "$w/files/"
 read -r tag sha < "$here/rpm-sysext.rev"
 curl -sSfL --retry 3 -o "$w/files/rpm-sysext" "https://github.com/eseiker/rpm-sysext/releases/download/$tag/rpm-sysext-aarch64"
 echo "$sha  $w/files/rpm-sysext" | sha256sum --quiet -c
+# What the bundle holds. Of psboot's LICENSES only psboot-install's part: the rest is not in the bundle.
+{
+    echo "What this kernel bundle holds, the licence of each and where its source is."
+    echo
+    cat "$w/kernel.license"
+    echo "tps6598x (the USB-C displays' module): GPL-2.0-only; fairydust/ of https://github.com/psboot-dev/psboot-asahi"
+    echo "platform/ (the hook, the packages file, units): Apache-2.0; https://github.com/psboot-dev/psboot-asahi"
+    echo "rpm-sysext $tag: Apache-2.0 OR MIT; https://github.com/eseiker/rpm-sysext/tree/$tag"
+    awk -v q="'" '
+        /^==> .* <==$/ { text = 1; keep = $2 == "LICENSE" || $2 == "build/GPL-2.0.txt"; if (keep) print "" }
+        text { if (keep) print; next }
+        /^(psboot [0-9].*https:|musl|libunwind)/ || $0 ~ "^Rust" q "s core" || /https:\/\/crates\.io\// ' "$licenses"
+} > "$w/files/LICENSES"
+for text in 'Apache License' 'GNU GENERAL PUBLIC LICENSE' 'crates/sigstore'; do
+    grep -q "$text" "$w/files/LICENSES" || { echo "$licenses: no \"$text\", of psboot-install or the kernel" >&2 && exit 1; }
+done
 
 NATIVE=CONFIG_DRM_ASAHI ESP=vendorfw/firmware.cpio RUN=$here/platform/run UPDATER=$installer \
-    FILES="$w/files/sysext-packages.toml $w/files/hook $w/files/rpm-sysext" "$build" bundle "$w/modules" "$out"
+    FILES="$w/files/sysext-packages.toml $w/files/hook $w/files/rpm-sysext $w/files/LICENSES" "$build" bundle "$w/modules" "$out"
 chmod 0755 "$out/hook" "$out/rpm-sysext"

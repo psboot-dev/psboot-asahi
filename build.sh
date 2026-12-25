@@ -134,20 +134,21 @@ done
     echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch"
     echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd"
 } > "$w/boot.licenses"
+m1n1_text() { printf '\n==> m1n1 %s: %s <==\n\n' "$(tag m1n1)" "$1" && cat "$w/m1n1/$1"; }
+m1n1_text LICENSE > "$w/gpl.text"
 (
     cd "$w/m1n1"
-    for f in LICENSE LICENSE.MIT 3rdparty_licenses/*; do
+    for f in LICENSE.MIT 3rdparty_licenses/*; do
         # m1n1 has the GPL's text twice.
         case $f in 3rdparty_licenses/*GPL-2*) continue ;; esac
-        printf '\n==> m1n1 %s: %s <==\n\n' "$(tag m1n1)" "$f"
-        cat "$f"
+        m1n1_text "$f"
     done
 ) > "$w/boot.texts"
 {
     echo "What update-m1n1/'s files hold, the licence of each and where its source is. build.sh of"
     echo "https://github.com/${GITHUB_REPOSITORY:-$owner/psboot-asahi}/tree/$(git -C "$here" rev-parse HEAD 2>/dev/null || echo main) makes them."
     echo
-    cat "$w/boot.licenses" "$w/boot.texts"
+    cat "$w/boot.licenses" "$w/gpl.text" "$w/boot.texts"
 } > "$site/update-m1n1/LICENSES"
 
 # psboot on the Asahi kernel with patches/series: psboot's config, with kernel.config's options.
@@ -197,7 +198,7 @@ if [ -z "${PSBOOT:-}" ]; then
     PSBOOT=$w/out/psboot-aarch64.zip
 fi
 unzip -q "$PSBOOT" -d "$w/esp"
-# The texts of what boot.bin holds, after psboot's own.
+# The texts of what boot.bin holds, after psboot's own, which have the GPL's.
 [ ! -f "$w/esp/psboot/LICENSES" ] || cat "$w/boot.texts" >> "$w/esp/psboot/LICENSES"
 # For machines without UEFI: here U-Boot is in boot.bin.
 rm -f "$w/esp/psboot/uboot-shim"

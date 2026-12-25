@@ -51,7 +51,7 @@ jobs:
           sudo chmod -R a+rx psboot
           echo "RUNTIME=$i/psboot-install-runtime@$(sudo skopeo inspect --raw "docker://$i/psboot-install-runtime:latest" |
             sha256sum | sed 's/ .*//;s/^/sha256:/')" >> "$GITHUB_ENV"
-          sudo PIN=${{ matrix.pin }} ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
+          sudo PIN=${{ matrix.pin }} ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 psboot/LICENSES bundle
       - run: |
           sudo tests/stock-boot.sh psboot bundle install.conf "$RUNTIME" "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
       - if: failure()
