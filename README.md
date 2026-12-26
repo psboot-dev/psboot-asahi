@@ -46,7 +46,9 @@ A Linux with Asahi's `update-m1n1` can make `boot.bin` itself, from
 `SHA256SUMS`, and in the OCI artifact `ghcr.io/<owner>/psboot-asahi:<commit's first 12 digits>` (`latest` for main),
 with `psboot.efi` and its plugins, which images take for `psbootctl update`.
 [update-m1n1/LICENSES](https://asahi.psboot.dev/update-m1n1/LICENSES) names the licence and source of each of the three
-and has the licences' texts; the artifact has the release's `LICENSES`, which is `psboot/LICENSES` on the ESP.
+and has the licences' texts; the artifact has the release's `LICENSES`, which is `psboot/LICENSES` on the ESP. The
+sources of m1n1 (with its crates) and U-Boot as built, with what this repository adds to them, are beside the binaries
+in both places: `m1n1_<tag>-source.tar.xz` and `u-boot_<tag>-source.tar.xz`.
 "Update psboot" and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
 
 ## Installing Linux
@@ -128,5 +130,5 @@ it is merged, as its text says. The `tests` workflow checks each `*.rev` against
 
 Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (GPL-2.0 or later since 2.0.0, MIT
 before), the device trees (GPL-2.0 or MIT) and U-Boot (GPL-2.0) are built from their sources at the pinned revisions,
-which the release's `LICENSES` names; a kernel bundle has its own. `fairydust/` is Linux's `drivers/usb/typec/tipd` with
-that branch's changes, at 31f16a7e4059 (GPL-2.0).
+which the release's `LICENSES` names; `update-m1n1/` has m1n1's and U-Boot's. A kernel bundle has its own `LICENSES`.
+`fairydust/` is Linux's `drivers/usb/typec/tipd` with that branch's changes, at 31f16a7e4059 (GPL-2.0).
