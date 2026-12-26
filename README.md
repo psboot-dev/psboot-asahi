@@ -148,8 +148,8 @@ sha256 (podman, a Fedora container), with `fairydust/`'s module built for that k
 system's `/run`, and that ESP's psboot, plugins and `boot.bin`; `PIN=kernel-16k-el10` the one for EL 10, in a CentOS Stream container. The workflow pushes them as
 `psboot-asahi-platform` and `psboot-asahi-platform-el10`, with `platform/hook`, the packages file once more as
 `sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh`
-(the `stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
-newest of each `*.rev` in its own pull request; one that changes what a Mac boots or installs is tried on a Mac before
+(the `stock` workflow) installs a stock image with it and that layer, boots it in QEMU, and looks whether it updated
+psboot on the ESP. The `bump` workflow proposes the newest of each `*.rev` in its own pull request; one that changes what a Mac boots or installs is tried on a Mac before
 it is merged, as its text says. The `tests` workflow checks each `*.rev` against what it pins, and that
 `.github/bump-pr.sh` and `.github/changes.sh`, the same in psboot's four repositories, are those
 `.github/shared.sha256` names.

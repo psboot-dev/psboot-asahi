@@ -1,11 +1,12 @@
 #!/bin/bash
 # A stock bootc image on a Mac's kernel bundle: psboot-install puts it in the free space of a disk laid out as a
 # Mac's, rpm-sysext makes the layer of the bundle's packages file over it, psboot boots it there in QEMU (emulated) on
-# the bundle's kernel, and the system says what it came up with.
-# Usage: sudo tests/stock-boot.sh <psboot's artifact's files> <bundle> <image> <log> [ostree|composefs]
+# the bundle's kernel, and the system says what it came up with. The ESP has an older psboot than the bundle and another
+# boot.bin, which the system updates.
+# Usage: sudo tests/stock-boot.sh <psboot's artifact's files> <bundle> <image> <the ESP's boot.bin> <log> [ostree|composefs]
 set -euo pipefail
-PSBOOT=$(realpath "$1") BUNDLE=$(realpath "$2") IMAGE=$3
-LOG=$(realpath "$4") BACKEND=${5:-ostree}
+PSBOOT=$(realpath "$1") BUNDLE=$(realpath "$2") IMAGE=$3 FORMER=$(realpath "$4")
+LOG=$(realpath "$5") BACKEND=${6:-ostree}
 W=$(mktemp -d)
 LOOP=
 cleanup() {
@@ -17,7 +18,17 @@ cleanup() {
     rm -rf "$W"
 }
 trap cleanup EXIT
-mkdir "$W/m"
+mkdir "$W/m" "$W/e"
+
+# older <psboot.efi>: its version (the section .psbver) with a 0 for each digit.
+older() {
+    local at size from
+    at=$(LC_ALL=C grep -m 1 -obUaP '\.psbver\x00' "$1" | cut -d: -f1) || { echo "::error::$1 has no version"; return 1; }
+    # The section's header: its name's 8 bytes, the size, the address, the size in the file, the place there.
+    read -r size _ _ from < <(od -An -tu4 -j $((at + 8)) -N 16 "$1")
+    dd if="$1" bs=1 skip="$from" count="$size" status=none | tr 0-9 0 >"$W/version"
+    dd if="$W/version" of="$1" bs=1 seek="$from" conv=notrunc status=none
+}
 
 # 512-byte sectors, as QEMU's disk has them. The ESP as the Asahi installer leaves it, with psboot for QEMU's firmware.
 truncate -s 32G "$W/disk.img"
@@ -29,8 +40,10 @@ PARTS
 partx -u "$LOOP"
 udevadm settle || sleep 1
 mkfs.vfat -F 32 -n PSBOOT "${LOOP}p1" >/dev/null
-mkdir -p "$W/esp/EFI/BOOT" "$W/esp/vendorfw" "$W/fw/vendorfw"
+mkdir -p "$W/esp/EFI/BOOT" "$W/esp/m1n1" "$W/esp/vendorfw" "$W/fw/vendorfw"
 cp "$PSBOOT/psboot-aarch64.efi" "$W/esp/EFI/BOOT/BOOTAA64.EFI"
+older "$W/esp/EFI/BOOT/BOOTAA64.EFI"
+cp "$FORMER" "$W/esp/m1n1/boot.bin"
 echo firmware >"$W/fw/vendorfw/psboot-test.fw"
 (cd "$W/fw" && find vendorfw | cpio -o -H newc -R 0:0 --quiet) >"$W/esp/vendorfw/firmware.cpio"
 mcopy -s -i "${LOOP}p1" "$W"/esp/* ::/
@@ -58,7 +71,6 @@ if [ "$BACKEND" = ostree ]; then
         *) echo "::error::$IMAGE: an install does not get this bundle (CONFIG_RHEL_DIFFERENCES: $el)"; exit 1 ;;
     esac
 else
-    mkdir "$W/e"
     mount "${LOOP}p1" "$W/e"
     var=$W/m/state/os/default/var entries=$W/e/loader/entries
 fi
@@ -75,8 +87,8 @@ ln -s ../stock-boot.service "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi
 # As psboot-install has it done, before the first boot.
 "$BUNDLE/hook" install "$W/m"
 for e in "$entries"/*.conf; do
-    # No first user is asked for: nobody answers.
-    sed -i 's/^options .*/& console=ttyAMA0 systemd.firstboot=no/' "$e"
+    # No first user is asked for: nobody answers. This tree's bundle stays, not the published one.
+    sed -i 's/^options .*/& console=ttyAMA0 systemd.firstboot=no systemd.mask=psboot-kernel-update.timer/' "$e"
     cat "$e"
 done
 [ "$BACKEND" = ostree ] || umount "$W/e"
@@ -112,7 +124,17 @@ check "fairydust loads" "fairydust's module does not load"
 check "package speakersafetyd-" "no speakersafetyd in the layer"
 check "package asahi-battery-" "no asahi-battery in the layer"
 check "speakersafetyd enabled" "speakersafetyd is not enabled"
+check "psboot-update active success" "psboot-update.service did not succeed"
 check "done" "did not get to the end"
+LOOP=$(losetup -P --show -r -f "$W/disk.img")
+udevadm settle || sleep 1
+mount -o ro "${LOOP}p1" "$W/e"
+same() { # <file on the ESP> <the file it has to be>
+    cmp "$W/e/$1" "$2" || { echo "::error::$IMAGE: $1 on the ESP is not $2"; bad=1; }
+}
+same EFI/BOOT/BOOTAA64.EFI "$BUNDLE/psboot.efi"
+same m1n1/boot.bin "$BUNDLE/boot.bin"
+same m1n1/boot.bin.old "$FORMER"
 # Without a Mac's speakers speakersafetyd can only fail. Bluefin's ldconfig may not read its own image loaders.
 # Kitten's getty may not read its own console messages, nor its tuned-ppd write its log (RHEL-130547).
 ! grep -aE "^(avc|failed) " "$W/said" |
