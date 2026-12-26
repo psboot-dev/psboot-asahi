@@ -29,6 +29,8 @@ tree, so that psboot draws its logo where m1n1 drew it.
 A system on the kernel bundle ([Installing Linux](#installing-linux)) updates psboot by itself: the daily timer that
 fetches a new bundle gets psboot with it, and `psboot-update.service` puts a newer one on the ESP at the next start, with
 its plugins and `boot.bin` (the one before stays as `m1n1/boot.bin.old`); `sudo systemctl mask psboot-update` stops that.
+The settings at the end of the `boot.bin` it replaces (`display=`, `chosen.*=` and m1n1's others) go into the new one;
+a `boot.bin` with a newer m1n1, or whose parts are not all known, stays as it is.
 Without such a system, take **Update psboot** in Settings, in psboot's Advanced menu: with a network, it
 downloads the files that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on
 the ESP it was started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
@@ -68,6 +70,14 @@ in both places: `m1n1_<tag>-source.tar.xz` and `u-boot_<tag>-source.tar.xz`.
 A newer psboot from the kernel bundle, "Update psboot" and unzipping `latest.zip` put psboot's own `boot.bin` back until
 `update-m1n1` runs again.
 
+## macOS in the menu
+
+psboot's `apple` plugin lists macOS and the other systems in the Mac's boot picker; iBoot starts the one picked after a
+restart (asahi-bless's `--next`), when psboot came from m1n1. psboot's own stub is not among them: m1n1's
+`/chosen/apfs-preboot-uuid` names it (aurora-silicon's m1n1 passes it on; Asahi's does not), else it is the small APFS
+container next to the ESP. Last before a kexec, the plugin unbinds the Mac's USB-C ports for the next kernel to start
+them anew.
+
 ## Installing Linux
 
 psboot, and Fedora through it, boot on a MacBook Pro 14" (M2 Pro), with its keyboard, trackpad, NVMe and USB-C,
@@ -97,7 +107,7 @@ The other way: from a bootc system installed with its own installer, `sudo bootc
 it to another image.
 
 An image without an Asahi kernel (fedora-bootc, a Fedora or EL image as it comes) boots on psboot's kernel bundle
-([Another kernel](https://github.com/psboot-dev/psboot#another-kernel)) in its `/var/lib/psboot/kernel`, with the ESP's
+([Another kernel](https://github.com/psboot-dev/psboot/blob/main/docs/kernel-bundle.md)) in its `/var/lib/psboot/kernel`, with the ESP's
 `vendorfw/firmware.cpio` for the Mac's own firmware: Fedora Asahi Remix's kernel-16k (`psboot-asahi-platform`), or for an
 EL 10 image the CentOS Hyperscale SIG's (`psboot-asahi-platform-el10`), which is often some releases behind but built with
 EL's compiler, for the kernel modules a system builds. "Install from bootc" puts it there for such an image; a daily timer
