@@ -103,14 +103,15 @@ jobs:
           INSTALLER: ${{ needs.rev.outputs.installer }}
         run: |
           tried="Try it on a Mac before merging: it changes what Macs boot or install."
-          boot="$tried"' Unzip `latest.zip` from the `site` artifact of the pages run on this branch over the ESP (README), then restart.'
+          boot="$tried"' Unzip `latest.zip` from the `site` artifact of the pages run on this branch over the ESP (README), then restart. The `latest.zip` of https://asahi.psboot.dev goes back.'
           # kernel <bundle's artifact>
           kernel() {
             echo "$tried On a system that runs on that kernel bundle, after the pages run on this branch, then restart:"
             printf '\n```sh\n%s\n```\n\n' "sudo PSBOOT_KERNEL_BUNDLE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$1:<first 12 digits of the commit here> /run/psboot-kernel/update kernel"
-            echo 'The daily update stays at that tag; the same command with `:latest` goes back.'
+            echo 'The daily update stays at that tag; the same command with `:latest` goes back to the kernel on main, but not to its psboot: the bundle has this branch'"'"'s psboot and `boot.bin` too, which `psboot-update.service` puts on the ESP, and those on main are older. To try the kernel alone, run `sudo systemctl mask psboot-update` first, and `unmask` it after going back. Or, after going back, unzip https://asahi.psboot.dev/latest.zip over the ESP (README).'
           }
           install="$tried"' In macOS, run `sh install` with the `install` from the `site` artifact of the pages run on this branch: a full install.'
+          psboot="$boot"' Once merged, every Mac that runs on a kernel bundle takes this psboot, with its `boot.bin`, by itself within about a day. A revert reaches them only where the crate version does not go down: from 0.2.0~pre.0 no Mac goes back to 0.1.2 by itself.'
           # pr <pin> <value> <title> <body>: <pin>.rev as <value> in the <pin>-bump pull request, on main.
           pr() {
             git reset -q --hard "$GITHUB_SHA"
@@ -123,7 +124,7 @@ jobs:
           tag() { cut -d' ' -f1 "$1.rev" 2>/dev/null || true; }
           failed=0
           pr psboot "$PSBOOT" "psboot ${PSBOOT::7}" \
-            "psboot.rev to psboot's main: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot/compare/$(cut -c1-12 psboot.rev)...${PSBOOT::12}" ||
+            "psboot.rev to psboot's main: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/psboot/compare/$(cut -c1-12 psboot.rev)...${PSBOOT::12}"$'\n\n'"$psboot" ||
             failed=1
           for p in linux u-boot m1n1; do
             case $p in linux) new=$LINUX ;; u-boot) new=$U_BOOT ;; m1n1) new=$M1N1 ;; esac
