@@ -26,7 +26,10 @@ and show its console, to boot from a USB drive. Updating psboot is replacing the
 On a Mac with a notch, U-Boot passes psboot `psboot.screen_top_offset=` with the notch's height from m1n1's device
 tree, so that psboot draws its logo where m1n1 drew it.
 
-To update an installed psboot, take **Update psboot** in Settings, in its Advanced menu: with a network, it
+A system on the kernel bundle ([Installing Linux](#installing-linux)) updates psboot itself: the bundle has it, and
+`psboot-update.service` puts a newer one on the ESP at each start, with its plugins and `boot.bin` (the one before stays
+as `m1n1/boot.bin.old`); `sudo systemctl mask psboot-update` stops that. Without such a system, take
+**Update psboot** in Settings, in psboot's Advanced menu: with a network, it
 downloads the files that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on
 the ESP it was started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
 partition the installer made for psboot, not another OS's) once it matches
@@ -49,7 +52,8 @@ with `psboot.efi` and its plugins, which images take for `psbootctl update`.
 and has the licences' texts; the artifact has the release's `LICENSES`, which is `psboot/LICENSES` on the ESP. The
 sources of m1n1 (with its crates) and U-Boot as built, with what this repository adds to them, are beside the binaries
 in both places: `m1n1_<tag>-source.tar.xz` and `u-boot_<tag>-source.tar.xz`.
-"Update psboot" and unzipping `latest.zip` put psboot's own `boot.bin` back until `update-m1n1` runs again.
+A newer psboot from the kernel bundle, "Update psboot" and unzipping `latest.zip` put psboot's own `boot.bin` back until
+`update-m1n1` runs again.
 
 ## Installing Linux
 
@@ -116,9 +120,9 @@ psboot's build needs (see its `qemu-arm` job), musl-gcc (`musl-tools`) for psboo
 `aarch64-unknown-none-softfloat` for m1n1, ImageMagick and zip; `KEPT=<dir>` keeps the kernel, hostap and U-Boot builds
 between runs. The `pages` workflow builds it on main and publishes it on GitHub Pages, and `update-m1n1/`'s files with
 psboot as on the ESP (`psboot.efi`, its plugins) as `psboot-asahi` on ghcr.io. `./bundle.sh <psboot-build>
-<psboot-install> <psboot's LICENSES> <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
+<psboot-install> <psbootctl> <site>/esp <out>` makes the kernel bundle from the copr's kernel-16k RPMs that `kernel-16k.rev` names by their
 sha256 (podman, a Fedora container), with `fairydust/`'s module built for that kernel and `platform/run/`'s files in the
-system's `/run`; `PIN=kernel-16k-el10` the one for EL 10, in a CentOS Stream container. The workflow pushes them as
+system's `/run`, and that ESP's psboot, plugins and `boot.bin`; `PIN=kernel-16k-el10` the one for EL 10, in a CentOS Stream container. The workflow pushes them as
 `psboot-asahi-platform` and `psboot-asahi-platform-el10`, with `platform/hook`, the packages file once more as
 `sysext-packages.toml` and the rpm-sysext that `rpm-sysext.rev` names (Apache-2.0 or MIT). `tests/stock-boot.sh`
 (the `stock` workflow) installs a stock image with it and that layer, and boots it in QEMU. The `bump` workflow proposes the
