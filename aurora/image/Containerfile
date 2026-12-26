@@ -1,0 +1,25 @@
+# See ../image.sh.
+ARG BASE
+FROM $BASE
+COPY usr /usr
+RUN --mount=type=bind,source=rpms,target=/rpms dnf -y install /rpms/*.rpm && dnf clean all
+# After each start Touch ID waits for a password, which PAM hands on by lines aurora-sep adds to authselect's profile
+# "local". It leaves one alone that is not authselect's own, as Silverblue's: that one with the lines, then.
+RUN set -eux; \
+    authselect current; \
+    v=/usr/share/authselect/vendor/local; \
+    if [ -d $v ] && [ ! -e $v/.aurora-sep ]; then \
+        ls -l $v; \
+        cp -rL $v /usr/share/aurora-authselect-local; \
+        rm -rf $v; \
+        AURORA_AUTHSELECT_DEFAULT=/usr/share/aurora-authselect-local /usr/libexec/aurora/authselect-vendor-local; \
+    fi; \
+    authselect enable-feature with-fingerprint; \
+    authselect check; \
+    grep pam_aurora_touchid /etc/pam.d/system-auth; \
+    grep pam_aurora_touchid /etc/pam.d/password-auth
+# Not for a trial: the speakers, which Aurora's kernel protects in another way than speakersafetyd expects, and a psboot
+# from the Asahi bundle, whose boot.bin would replace boot.sh's.
+RUN systemctl mask speakersafetyd.service psboot-update.service && \
+    rm -rf /var/cache/* /var/log/* /var/lib/dnf && \
+    bootc container lint

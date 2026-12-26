@@ -1,0 +1,87 @@
+name: aurora
+
+# The Aurora kernel bundle (aurora/bundle.sh) in QEMU, emulated: whether it is made and boots the image with Touch ID's
+# packages (aurora/image.sh); and the boot.bin it needs on a Mac (aurora/boot.sh), which only a Mac can try, as Touch ID.
+# For a trial on one, a pull request has the boot.bin as its run's artifact, the bundle as
+# psboot-asahi-platform:pr-<N>-aurora and the image as pr-<N>-aurora-silverblue. Nothing else is published.
+
+on:
+  pull_request:
+    paths: ["aurora/**", "tests/stock-boot*", .github/workflows/aurora.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: aurora-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  # aurora/rpms.rev is bumped by hand, to these lines.
+  newest:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get install -y -qq podman >/dev/null
+      - run: sudo aurora/rpms.sh newest
+
+  bootbin:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq podman >/dev/null
+      - run: sudo aurora/boot.sh aurora-boot
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aurora-boot
+          path: aurora-boot/
+
+  boot:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 90
+    # A fork's pull request may push no image.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TRIAL: ghcr.io/${{ github.repository_owner }}/psboot-asahi-platform:${{ github.event.number && format('pr-{0}', github.event.number) || 'trial' }}-aurora
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 dosfstools mtools cpio zstd podman >/dev/null
+      # As stock.yml has them.
+      - name: psboot at psboot.rev and the kernel bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          p="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/psboot:$(cut -c1-12 psboot.rev)"
+          sudo podman artifact pull -q "$p"
+          mkdir psboot
+          sudo podman artifact extract "$p" psboot
+          sudo chmod -R a+rx psboot
+          sudo aurora/bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 bundle
+          ls -l bundle
+      # Pushed before it is tried: psboot-install takes an image from a registry.
+      - name: The image
+        run: |
+          sudo aurora/image.sh "${TRIAL,,}-silverblue"
+          sudo podman push -q "${TRIAL,,}-silverblue"
+      # Aurora's kernel is built without ACPI: it wants the DeviceTree, as on a Mac.
+      - run: sudo MACHINE=virt,acpi=off tests/stock-boot.sh psboot bundle "${TRIAL,,}-silverblue" boot.log
+      - if: failure()
+        run: tail -n 300 boot.log
+      - name: Push the bundle for a trial
+        run: |
+          cd bundle
+          sudo podman artifact add "${TRIAL,,}" *
+          sudo podman artifact push "${TRIAL,,}"
