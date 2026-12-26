@@ -94,8 +94,9 @@ jobs:
             psboot/target/aarch64-unknown-linux-musl/release/psboot-install signed "$b" \
               "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$b:latest" "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
           done
-      # What images, which pins a commit of this repository, takes: update-m1n1/'s files, and psboot as on the ESP
-      # (psboot.efi, the plugins) for the image's psbootctl update. psboot-asahi:<sha12>, latest on main.
+      # What images, which pins a commit of this repository, takes: update-m1n1/'s files, the sources of m1n1 and
+      # U-Boot with them, and psboot as on the ESP (psboot.efi, the plugins) for the image's psbootctl update.
+      # psboot-asahi:<sha12>, latest on main.
       - name: Push
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -121,7 +122,7 @@ jobs:
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           a="$RUNNER_TEMP/artifact"
           mkdir "$a"
-          cp site/update-m1n1/*.bin "$a/"
+          cp site/update-m1n1/*.bin site/update-m1n1/*-source.tar.xz "$a/"
           cp site/esp/EFI/BOOT/BOOTAA64.EFI "$a/psboot.efi"
           find site/esp/psboot -name '*.psb' -exec cp {} "$a/" \;
           # The release's: what psboot.efi and the three above hold, their licences and sources, and the texts.

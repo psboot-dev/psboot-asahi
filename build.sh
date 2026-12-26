@@ -5,7 +5,8 @@
 #                            their SHA256SUMS for psboot's own "Update psboot"; update-m1n1/m1n1.bin
 #                            (m1n1 with the logo), update-m1n1/u-boot-nodtb.bin and update-m1n1/dtbs.bin (the device
 #                            trees, one after the other), update-m1n1's M1N1=, U_BOOT= and DTBS=, and
-#                            update-m1n1/LICENSES, their licences, sources and the licences' texts;
+#                            update-m1n1/LICENSES, their licences, sources and the licences' texts, and beside it
+#                            m1n1_<tag>-source.tar.xz and u-boot_<tag>-source.tar.xz, the sources of these two;
 #                            SHA256SUMS of all these
 # KEPT=<dir>                 the Asahi kernel, hostap and Asahi's U-Boot builds kept there, each while its sources are the same
 # PSBOOT=<psboot-aarch64.zip> psboot's ESP files, built on the Asahi kernel, in place of building them here
@@ -48,6 +49,23 @@ clone() {
     git -C "$d" fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"
     [ "$(git -C "$d" rev-parse "refs/tags/$t^{commit}")" = "$c" ] || { echo "$url $t is not $c" >&2 && exit 1; }
 }
+# unpack <name> <files>...: $w/source/<name>-<tag>, the commit's files in $w/<name>, and <files>, this build's own, in
+# its psboot/.
+unpack() {
+    n=$1 t=$w/source/$1-$(tag "$1")
+    shift
+    mkdir -p "$t/psboot"
+    git -C "$w/$n" archive HEAD | tar -x -C "$t"
+    cp "$@" "$t/psboot/"
+}
+# pack <name>: update-m1n1/<name>_<tag>-source.tar.xz of that. The same files are the same bytes: images compares them.
+pack() {
+    mkdir -p "$site/update-m1n1"
+    rm -f "$site/update-m1n1/$1"_*-source.tar.xz
+    tar -c -C "$w/source" --sort=name --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX \
+        --mtime="@$(git -C "$w/$1" log -1 --format=%ct)" "$1-$(tag "$1")" |
+        xz -T4 > "$site/update-m1n1/$1_$(tag "$1")-source.tar.xz"
+}
 
 # psboot at psboot.rev.
 rev=$(cat "$here/psboot.rev")
@@ -74,6 +92,15 @@ case $is in *[!0-9a-f]*) is= ;; esac
 # m1n1 for stage 2, which the stage 1 m1n1 the installer puts in place chainloads.
 clone m1n1 https://github.com/AsahiLinux/m1n1 "$w/m1n1" --recurse-submodules --shallow-submodules
 make -s -C "$w/m1n1" RELEASE=1 -j"$(nproc)"
+# Its source with the crates in it, where cargo finds them.
+unpack m1n1 "$here/build.sh" "$here"/artwork/m1n1-*.png
+(
+    cd "$w/source/m1n1-$(tag m1n1)"
+    mkdir .cargo
+    # Its stdout, which -q has nothing on, is the config.
+    cargo vendor --locked --manifest-path rust/Cargo.toml rust/vendor > .cargo/config.toml
+)
+pack m1n1
 
 # The Asahi kernel at linux.rev: the Macs' device trees (t*), m1n1 picks the machine's.
 clone linux https://github.com/AsahiLinux/linux "$w/linux" --filter=blob:none --sparse
@@ -109,6 +136,9 @@ kept "$u" "$here/u-boot.rev" "$here/u-boot.config" "$here/bootcmd.cmd" "$p/uefi/
         UBOOT_TARGET=u-boot-nodtb.bin sh "$p/uefi/build.sh" "$u/u-boot-nodtb.bin" aarch64
     done_ "$u"
 }
+clone u-boot https://github.com/AsahiLinux/u-boot "$w/u-boot"
+unpack u-boot "$here/u-boot.config" "$here/bootcmd.cmd" "$p/uefi/build.sh"
+pack u-boot
 gzip -9n < "$u/u-boot-nodtb.bin" > "$w/u-boot.bin.gz"
 mkdir -p "$w/esp/m1n1"
 # psboot's logo in place of Asahi's, as m1n1's LOGO= makes it: a payload of the 256 and 128 pixel ones on black.
@@ -130,9 +160,9 @@ for text in 'GNU GENERAL PUBLIC LICENSE' 'Version 2, June 1991'; do
         { echo "m1n1 $(tag m1n1): LICENSE is not the GPL version 2: the lines of LICENSES below are wrong" >&2 && exit 1; }
 done
 {
-    echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo"
+    echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo; $REPO_BASE/update-m1n1/m1n1_$(tag m1n1)-source.tar.xz"
     echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch"
-    echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd"
+    echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd; $REPO_BASE/update-m1n1/u-boot_$(tag u-boot)-source.tar.xz"
 } > "$w/boot.licenses"
 m1n1_text() { printf '\n==> m1n1 %s: %s <==\n\n' "$(tag m1n1)" "$1" && cat "$w/m1n1/$1"; }
 m1n1_text LICENSE > "$w/gpl.text"
