@@ -171,10 +171,13 @@ for text in 'GNU GENERAL PUBLIC LICENSE' 'Version 2, June 1991'; do
     grep -q "$text" "$w/m1n1/LICENSE" ||
         { echo "m1n1 $(tag m1n1): LICENSE is not the GPL version 2: the lines of LICENSES below are wrong" >&2 && exit 1; }
 done
+# Their sources stay in this commit's artifact (pages.yml), which a pull request's run names by its head.
+c=$(jq -er '.pull_request.head.sha // empty' "${GITHUB_EVENT_PATH:-/dev/null}" 2>/dev/null || git -C "$here" rev-parse HEAD 2>/dev/null || echo latest)
+sources=ghcr.io/$(echo "$owner" | tr '[:upper:]' '[:lower:]')/psboot-asahi:$(echo "$c" | cut -c1-12)
 {
-    echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo; $REPO_BASE/update-m1n1/m1n1_$(tag m1n1)-source.tar.xz"
+    echo "m1n1 $(tag m1n1): GPL-2.0-or-later (MIT up to 1.9.9), parts under their own licences; https://github.com/AsahiLinux/m1n1/tree/$(rev m1n1), with psboot's logo; m1n1_$(tag m1n1)-source.tar.xz in the OCI artifact $sources"
     echo "Apple device trees $(tag linux): GPL-2.0-or-later OR MIT; https://github.com/AsahiLinux/linux/tree/$(rev linux)/arch/arm64/boot/dts/apple with dts/fairydust.patch"
-    echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd; $REPO_BASE/update-m1n1/u-boot_$(tag u-boot)-source.tar.xz"
+    echo "U-Boot $(tag u-boot): GPL-2.0-or-later; https://github.com/AsahiLinux/u-boot/tree/$(rev u-boot), apple_m1 with u-boot.config and bootcmd.cmd; u-boot_$(tag u-boot)-source.tar.xz in the OCI artifact $sources"
 } > "$w/boot.licenses"
 m1n1_text() { printf '\n==> m1n1 %s: %s <==\n\n' "$(tag m1n1)" "$1" && cat "$w/m1n1/$1"; }
 m1n1_text LICENSE > "$w/gpl.text"

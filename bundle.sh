@@ -128,12 +128,13 @@ echo "$sha  $w/files/rpm-sysext" | sha256sum --quiet -c
 # psboot's plugins and boot.bin, by the names psbootctl update takes them from beside psboot.efi.
 find "$esp/psboot" -name '*.psb' -exec cp {} "$w/files/" \;
 cp "$esp/m1n1/boot.bin" "$w/files/"
+self=https://github.com/psboot-dev/psboot-asahi/tree/$(git -C "$here" rev-parse HEAD 2>/dev/null || echo main)
 {
     echo "What this kernel bundle holds, the licence of each and where its source is."
     echo
     cat "$w/kernel.license"
-    echo "tps6598x (the USB-C displays' module): GPL-2.0-only; fairydust/ of https://github.com/psboot-dev/psboot-asahi"
-    echo "platform/ (the hook, the packages file, units): Apache-2.0; https://github.com/psboot-dev/psboot-asahi"
+    echo "tps6598x (the USB-C displays' module): GPL-2.0-only; $self/fairydust"
+    echo "platform/ (the hook, the packages file, units): Apache-2.0; $self/platform"
     echo "rpm-sysext $tag: Apache-2.0 OR MIT; https://github.com/eseiker/rpm-sysext/tree/$tag"
     cat "$licenses"
 } > "$w/files/LICENSES"
