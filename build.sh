@@ -152,6 +152,18 @@ cat "$w/m1n1/build/m1n1.bin" "$w/logo" > "$site/update-m1n1/m1n1.bin"
 cp "$u/u-boot-nodtb.bin" "$site/update-m1n1/"
 cat "$w/dtb"/*.dtb > "$site/update-m1n1/dtbs.bin"
 cat "$site/update-m1n1/m1n1.bin" "$site/update-m1n1/dtbs.bin" "$w/u-boot.bin.gz" > "$w/esp/m1n1/boot.bin"
+# boot.bin as m1n1 goes through it, member after member: its version, a device tree for each t*.dts, U-Boot.
+b=$w/esp/m1n1/boot.bin
+v=$(LC_ALL=C grep -aom 1 '##m1n1_ver##[[:graph:]]*' "$b" || true)
+[ "$v" = "##m1n1_ver##$(tag m1n1)" ] || { echo "boot.bin: not m1n1 $(tag m1n1): $v" >&2 && exit 1; }
+at=$(stat -c %s "$site/update-m1n1/m1n1.bin") trees=0
+while h=$(od -An -v -tx1 -j "$at" -N 8 "$b" | tr -d ' \n') && [ "${h%????????}" = d00dfeed ]; do
+    at=$((at + 0x${h#d00dfeed})) trees=$((trees + 1))
+done
+n=$(find "$w/linux/arch/arm64/boot/dts/apple" -maxdepth 1 -name 't*.dts' | wc -l)
+[ "$trees" = "$n" ] || { echo "boot.bin: $trees device trees, not $n" >&2 && exit 1; }
+tail -c "+$((at + 1))" "$b" | gzip -dc | cmp - "$u/u-boot-nodtb.bin" ||
+    { echo "boot.bin: its last member is not U-Boot" >&2 && exit 1; }
 # What those three hold: the licence of each and where its source is, and the texts the licences ask to be given with
 # the binaries, m1n1's own files. Its LICENSE is the GPL's text, U-Boot's and Linux's too: a build stops when m1n1's
 # licence is another again (MIT until 1.9.9).
