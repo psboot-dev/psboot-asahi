@@ -218,7 +218,11 @@ if [ -z "${PSBOOT:-}" ]; then
     (cd "$p" && PSBOOT_FEATURES=install sh build/install.sh aarch64)
     # LICENSES names this kernel and what boot.bin holds.
     sed 's|$| (m1n1/boot.bin)|' "$w/boot.licenses" > "$w/licenses"
-    PSBOOT_MACHINE=asahi PSBOOT_FEATURES=install PSBOOT_WITH=bt,keymap,net,pad,wifi,https,install,logo PSBOOT_HOSTAP=$h \
+    # The build in psboot's version, by which psbootctl update takes only a newer psboot.efi: this repository's commit,
+    # as psboot's own builds have psboot's.
+    build=$(TZ=UTC git -C "$here" log -1 --abbrev=7 --date=format-local:%Y%m%d%H%M --format=%cdg%h 2>/dev/null) || build=
+    PSBOOT_BUILD_ID=$build PSBOOT_MACHINE=asahi PSBOOT_FEATURES=install \
+        PSBOOT_WITH=bt,keymap,net,pad,wifi,https,install,logo PSBOOT_HOSTAP=$h \
         PSBOOT_LICENSE_KERNEL="Linux $(tag linux): GPL-2.0-only; https://github.com/AsahiLinux/linux/tree/$(rev linux) with $(tr '\n' ' ' < "$here/patches/series" | sed 's/ $//') of patches/, configured by psboot-aarch64.config with kernel.config" \
         PSBOOT_LICENSES=$w/licenses \
         PSBOOT_INSTALLER="${CARGO_TARGET_DIR:-$p/target}/aarch64-unknown-linux-musl/release/psboot-install" \
