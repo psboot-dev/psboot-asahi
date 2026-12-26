@@ -26,10 +26,10 @@ and show its console, to boot from a USB drive. Updating psboot is replacing the
 On a Mac with a notch, U-Boot passes psboot `psboot.screen_top_offset=` with the notch's height from m1n1's device
 tree, so that psboot draws its logo where m1n1 drew it.
 
-A system on the kernel bundle ([Installing Linux](#installing-linux)) updates psboot itself: the bundle has it, and
-`psboot-update.service` puts a newer one on the ESP at each start, with its plugins and `boot.bin` (the one before stays
-as `m1n1/boot.bin.old`); `sudo systemctl mask psboot-update` stops that. Without such a system, take
-**Update psboot** in Settings, in psboot's Advanced menu: with a network, it
+A system on the kernel bundle ([Installing Linux](#installing-linux)) updates psboot by itself: the daily timer that
+fetches a new bundle gets psboot with it, and `psboot-update.service` puts a newer one on the ESP at the next start, with
+its plugins and `boot.bin` (the one before stays as `m1n1/boot.bin.old`); `sudo systemctl mask psboot-update` stops that.
+Without such a system, take **Update psboot** in Settings, in psboot's Advanced menu: with a network, it
 downloads the files that changed from [esp/](https://asahi.psboot.dev/esp/SHA256SUMS), checks them and writes them on
 the ESP it was started from. Or unzip [latest.zip](https://asahi.psboot.dev/latest.zip) over its ESP (the EFI
 partition the installer made for psboot, not another OS's) once it matches
@@ -39,6 +39,19 @@ partition the installer made for psboot, not another OS's) once it matches
 curl -sSfL -O https://asahi.psboot.dev/latest.zip -O https://asahi.psboot.dev/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS && sudo unzip -o latest.zip -d /mnt
 ```
+
+When the Mac no longer gets to psboot after `psboot-update.service` put in a new `boot.bin` (the other two ways keep no
+old one), hold the power button, start macOS and put the one before it back, in Terminal. `diskutil list` shows psboot's
+ESP, the 1 GB EFI partition "EFI - PSBOO…", here `disk0s4`:
+
+```sh
+mkdir /tmp/esp && sudo diskutil mount -mountPoint /tmp/esp disk0s4
+sudo cp /tmp/esp/m1n1/boot.bin.old /tmp/esp/m1n1/boot.bin
+sudo diskutil unmount /tmp/esp
+```
+
+Then, in the system on the kernel bundle, `sudo systemctl mask psboot-update` until a build that starts is published: the
+next newer psboot brings its own `boot.bin` again.
 
 EFI variables survive reboots in the ESP's `ubootefi.var`, as on the other machines psboot starts under U-Boot.
 
