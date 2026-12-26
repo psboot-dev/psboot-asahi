@@ -144,6 +144,15 @@ it is merged, as its text says. The `tests` workflow checks each `*.rev` against
 `.github/bump-pr.sh` and `.github/changes.sh`, the same in psboot's four repositories, are those
 `.github/shared.sha256` names.
 
+`aurora/`, an experiment for M1 to M3, has the same from [Aurora Silicon](https://aurorasilicon.org)'s signed RPMs for
+Fedora 45, at `aurora/rpms.rev`: `aurora/bundle.sh` makes a kernel bundle of kernel-aurora (GPL-2.0, its
+[source](https://github.com/aurora-silicon/linux), a fork of Asahi's), and `aurora/boot.sh` the `m1n1/boot.bin` that
+kernel needs, with its device trees, their m1n1 (Aura) and their U-Boot. `aurora/image.sh` makes a Fedora Silverblue with
+their packages for Touch ID, which has it off until `sudo touch /etc/aurora-touchid` and a restart: from then on the
+Secure Enclave writes to storage macOS shares, and no copy put back undoes that. The `aurora` workflow boots that image
+on the bundle in QEMU; a pull request has all three for a trial on a Mac, the bundle unsigned, and nothing else publishes
+them. On M4 and later that kernel refuses kexec, so psboot cannot start it.
+
 ## License
 
 Apache-2.0. `install.sh` is based on asahi-installer's bootstrap script (MIT). m1n1 (GPL-2.0 or later since 2.0.0, MIT
