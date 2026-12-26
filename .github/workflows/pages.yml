@@ -109,15 +109,34 @@ jobs:
           tags=""
           [ "$GITHUB_REF_NAME" != main ] || tags+=" latest"
           [ "$GITHUB_EVENT_NAME" != pull_request ] || tags+=" pr-$PR"
+          # manifest <image>:<tag>: its manifest, whose sha256 is its digest.
+          manifest() { sudo skopeo inspect --raw "docker://$1" 2>/dev/null; }
+          # signed <bundle>:<tag>: whether the files there are signed as an install asks.
+          signed() {
+            local d="$RUNNER_TEMP/pushed"
+            sudo rm -rf "$d"
+            mkdir "$d"
+            sudo podman artifact rm "$1" >/dev/null 2>&1 || true
+            sudo podman artifact pull -q "$1" >/dev/null
+            sudo podman artifact extract "$1" "$d"
+            sudo "$GITHUB_WORKSPACE/psboot/target/aarch64-unknown-linux-musl/release/psboot-install" signed "$d" \
+              "${1%:*}:latest" "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
+          }
           # push <image> <files>...: <image>:<sha12> once, whose digest images pins; the other tags name that digest.
+          # Main signs its bundles: one a branch pushed for the same commit is not signed, and gives way to main's.
           push() {
-            local i="$1:${COMMIT::12}"
+            local i="$1:${COMMIT::12}" s=SHA256SUMS.sigstore.json there digest
             shift
-            if ! sudo skopeo inspect --raw "docker://$i" >/dev/null 2>&1; then
+            there="$(manifest "$i")" || there=
+            if [ -z "$there" ] || { [ -e "$s" ] && ! grep -qF "\"$s\"" <<<"$there"; }; then
               sudo podman artifact add "$i" "$@"
               sudo podman artifact push "$i"
             fi
-            for t in $tags; do sudo skopeo copy -q --retry-times 3 --preserve-digests "docker://$i" "docker://${i%:*}:$t"; done
+            digest="$(manifest "$i" | sha256sum | cut -d' ' -f1)"
+            [ ! -e "$s" ] || signed "$i"
+            for t in $tags; do
+              sudo skopeo copy -q --retry-times 3 --preserve-digests "docker://${i%:*}@sha256:$digest" "docker://${i%:*}:$t"
+            done
           }
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           a="$RUNNER_TEMP/artifact"
