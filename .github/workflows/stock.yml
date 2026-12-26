@@ -49,14 +49,21 @@ jobs:
           sudo podman artifact extract "$p" psboot
           # An artifact's files keep no mode.
           sudo chmod -R a+rx psboot
-          # As build.sh's esp/, with a stand-in for boot.bin, which QEMU does not boot.
+          # boot.bin, which QEMU does not boot, of main's parts, as build.sh joins them; and the same in other bytes.
+          sudo podman artifact pull -q "$i/psboot-asahi:latest"
+          mkdir m1n1
+          sudo podman artifact extract "$i/psboot-asahi:latest" m1n1
+          sudo chmod -R a+rX m1n1
+          { cat m1n1/m1n1.bin m1n1/dtbs.bin; gzip -9n < m1n1/u-boot-nodtb.bin; } > boot.bin
+          { cat m1n1/m1n1.bin m1n1/dtbs.bin; gzip -1n < m1n1/u-boot-nodtb.bin; } > former.bin
+          # As build.sh's esp/.
           mkdir -p esp/EFI/BOOT esp/psboot esp/m1n1
           cp psboot/psboot-aarch64.efi esp/EFI/BOOT/BOOTAA64.EFI
           cp psboot/LICENSES esp/psboot/
-          echo boot.bin > esp/m1n1/boot.bin
+          cp boot.bin esp/m1n1/
           sudo PIN=${{ matrix.pin }} ./bundle.sh psboot/psboot-build-aarch64 psboot/psboot-install-aarch64 \
             psboot/psbootctl-aarch64 esp bundle
       - run: |
-          sudo tests/stock-boot.sh psboot bundle "${{ matrix.image }}" boot.log "${{ matrix.backend }}"
+          sudo tests/stock-boot.sh psboot bundle "${{ matrix.image }}" former.bin boot.log "${{ matrix.backend }}"
       - if: failure()
         run: grep -a psboot boot.log | head -n 100; tail -n 300 boot.log
