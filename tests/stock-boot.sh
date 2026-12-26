@@ -1,8 +1,10 @@
 #!/bin/bash
 # A stock bootc image on a Mac's kernel bundle: psboot-install puts it in the free space of a disk laid out as a
 # Mac's, rpm-sysext makes the layer of the bundle's packages file over it, psboot boots it there in QEMU (emulated) on
-# the bundle's kernel, and the system says what it came up with.
+# the bundle's kernel, and the system says what it came up with. A bundle without a hook (aurora/'s) is for a trial:
+# no layer, no fairydust, no install picks it by itself, and its image is aurora/image.sh's.
 # Usage: sudo tests/stock-boot.sh <psboot's artifact's files> <bundle> <image> <log> [ostree|composefs]
+# MACHINE=<QEMU's machine>   default virt; virt,acpi=off for a kernel without ACPI, which takes the DeviceTree
 set -euo pipefail
 PSBOOT=$(realpath "$1") BUNDLE=$(realpath "$2") IMAGE=$3
 LOG=$(realpath "$4") BACKEND=${5:-ostree}
@@ -53,8 +55,9 @@ if [ "$BACKEND" = ostree ]; then
     # What build.sh's variants= tells an EL by.
     el=no
     ! grep -qx CONFIG_RHEL_DIFFERENCES=y "$W"/m/ostree/deploy/*/deploy/*.0/usr/lib/modules/*/config || el=yes
+    [ -e "$BUNDLE/hook" ] || el=trial
     case $el,$(cat "$BUNDLE/release") in
-        yes,*.el10.* | no,*.fc*) ;;
+        yes,*.el10.* | no,*.fc* | trial,*) ;;
         *) echo "::error::$IMAGE: an install does not get this bundle (CONFIG_RHEL_DIFFERENCES: $el)"; exit 1 ;;
     esac
 else
@@ -73,7 +76,7 @@ printf '%s\n' '[Unit]' After=multi-user.target '[Service]' Type=oneshot 'ExecSta
 ln -s ../stock-boot.service "$W/t/usr/lib/psboot-kernel/run/systemd/system/multi-user.target.wants/"
 (cd "$W/t" && find . -mindepth 1 | cpio -o -H newc -R 0:0 --quiet) | zstd -q >>"$kernel/bundle.img"
 # As psboot-install has it done, before the first boot.
-"$BUNDLE/hook" install "$W/m"
+[ ! -e "$BUNDLE/hook" ] || "$BUNDLE/hook" install "$W/m"
 for e in "$entries"/*.conf; do
     # No first user is asked for: nobody answers.
     sed -i 's/^options .*/& console=ttyAMA0 systemd.firstboot=no/' "$e"
@@ -87,7 +90,7 @@ LOOP=
 cp /usr/share/AAVMF/AAVMF_VARS.fd "$W/vars.fd"
 # 16K pages need a CPU with them; AAVMF hangs on an emulated -cpu max.
 start=$SECONDS
-qemu-system-aarch64 -M virt -cpu cortex-a76 -accel tcg,thread=multi -smp 4 -m 6144 -no-reboot -display none \
+qemu-system-aarch64 -M "${MACHINE:-virt}" -cpu cortex-a76 -accel tcg,thread=multi -smp 4 -m 6144 -no-reboot -display none \
     -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.no-secboot.fd \
     -drive "if=pflash,format=raw,unit=1,file=$W/vars.fd" -drive "file=$W/disk.img,format=raw,if=virtio" \
     -device ramfb -device virtio-rng-pci -nic user,model=virtio-net-pci -serial "file:$W/serial" -pidfile "$W/pid" -daemonize
@@ -106,16 +109,25 @@ check() { # <pattern> <what is wrong without it>
 check "uname $(sed 's/[.+]/\\&/g' "$BUNDLE/release")$" "not on the bundle's kernel"
 check "modules .*psboot-kernel/modules.* insmod " "/usr/lib/modules is not the bundle's with the layer"
 check "esp file" "the ESP's firmware is not there"
-check "fairydust disabled" "asahi-fairydust.service is not known, or on"
-check "fairydust module .*modules_object_t" "fairydust's module is not there as a module"
-check "fairydust loads" "fairydust's module does not load"
-check "package speakersafetyd-" "no speakersafetyd in the layer"
-check "package asahi-battery-" "no asahi-battery in the layer"
-check "speakersafetyd enabled" "speakersafetyd is not enabled"
+if [ -e "$BUNDLE/hook" ]; then
+    check "fairydust disabled" "asahi-fairydust.service is not known, or on"
+    check "fairydust module .*modules_object_t" "fairydust's module is not there as a module"
+    check "fairydust loads" "fairydust's module does not load"
+    check "package speakersafetyd-" "no speakersafetyd in the layer"
+    check "package asahi-battery-" "no asahi-battery in the layer"
+    check "speakersafetyd enabled" "speakersafetyd is not enabled"
+else
+    check "package libfprint-.*aurora" "not Aurora's libfprint"
+    check "Touch ID waits: active no 0$" "Touch ID does not wait for /etc/aurora-touchid"
+    check "Touch ID's PAM: 2$" "a password does not reach Touch ID, which waits for one after each start"
+    check "apple_sep loads: .*SEP stays disabled" "apple_sep does not load"
+    check "Touch ID's firmware: .*mesa_calibration.bin -> /var/lib/aurora-sep/" "no link to the sensor's calibration"
+fi
 check "done" "did not get to the end"
 # Without a Mac's speakers speakersafetyd can only fail. Bluefin's ldconfig may not read its own image loaders.
 # Kitten's getty may not read its own console messages, nor its tuned-ppd write its log (RHEL-130547).
+# Silverblue's logind may not look at the ESP's empty mount point, nor its tuned set labels.
 ! grep -aE "^(avc|failed) " "$W/said" |
-    grep -vE 'speakersafetyd|libexec/glycin-loaders|clhm_|tuned-ppd' ||
+    grep -vE 'speakersafetyd|libexec/glycin-loaders|clhm_|tuned-ppd|"systemd-logind" path="/boot/efi"|comm="chcon" .*:tuned_t:' ||
     { echo "::error::$IMAGE: failed units or denials"; bad=1; }
 [ -z "$bad" ]
